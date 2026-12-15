@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>國語國字注音考卷排版工具｜零跑版直排雙格引擎</title>
+  <title>國語國字注音考卷排版工具V2</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- pinyin-pro：純國字自動轉拼音引擎 -->
   <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
   <!-- html2canvas：高解析度 PNG 匯出 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- JSZip：標準 OpenXML .docx 封裝（含純 JS 備援引擎） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
       --bg-warm: #f6f4ef;
@@ -284,8 +286,38 @@
         <button id="btnPrint" class="px-3.5 py-2 rounded-lg bg-[#8c5a2b] hover:bg-[#734820] text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
           <span>🖨️</span> 一鍵列印 / 另存 PDF
         </button>
+
+        <!-- 匯出 Word 下拉選單 -->
+        <div class="relative" id="wordExportWrapper">
+          <button id="btnWordMenu" class="px-3.5 py-2 rounded-lg bg-[#2b5b8c] hover:bg-[#20466d] text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+            <span>📄</span> 匯出 Word <span class="text-[10px] opacity-80">▼</span>
+          </button>
+          <div id="wordDropdown" class="hidden absolute right-0 mt-2 w-72 bg-white text-[#231f20] rounded-xl shadow-xl border border-[#e5dfd5] overflow-hidden z-40">
+            <button id="btnExportDocx" class="w-full text-left px-4 py-3 hover:bg-[#f6f4ef] transition border-b border-[#efeae0] cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-[#2b5b8c]">零跑版圖片 Word (.docx)</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#e8f1fa] text-[#2b5b8c] font-semibold">零跑版推薦</span>
+              </div>
+              <p class="text-xs text-[#6e645a] mt-1 leading-snug">100% 鎖定網頁版面、開啟無警告，上下可直接加學校考卷抬頭。</p>
+            </button>
+            <button id="btnExportDoc" class="w-full text-left px-4 py-3 hover:bg-[#f6f4ef] transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-[#6b4423]">可編輯 Word 檔 (.docx)</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#f3efe8] text-[#6b4423] font-semibold">單一大表格</span>
+              </div>
+              <p class="text-xs text-[#6e645a] mt-1 leading-snug">原生單一網格表格（聲調右上標精準對齊），支援進 Word 改字調框線並自動分頁。</p>
+            </button>
+          </div>
+        </div>
+
         <button id="btnPng" class="px-3.5 py-2 rounded-lg bg-[#453a32] hover:bg-[#594b41] text-[#f6f4ef] text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
           <span>🖼️</span> 下載圖片 (.png)
+        </button>
+
+        <!-- 右上角「?」使用說明按鈕 -->
+        <button id="btnHelp" title="使用說明" aria-label="使用說明"
+          class="w-9 h-9 rounded-full bg-[#453a32] hover:bg-[#8c5a2b] text-[#f6f4ef] border border-[#6e5f52] font-bold text-base flex items-center justify-center transition shadow-sm cursor-pointer ml-1">
+          ?
         </button>
       </div>
     </div>
@@ -441,6 +473,96 @@
       <div class="flex justify-end gap-2 pt-2">
         <button id="btnCancelModal" class="px-4 py-2 text-sm rounded-lg bg-[#f3efe8] hover:bg-[#e5dfd5] text-[#5c5248] cursor-pointer">取消</button>
         <button id="btnSaveModal" class="px-4 py-2 text-sm rounded-lg bg-[#8c5a2b] hover:bg-[#734820] text-white font-medium cursor-pointer">儲存變更</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用說明 Modal -->
+  <div id="helpModal" class="no-print fixed inset-0 bg-black/45 backdrop-blur-[2px] hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-[#e5dfd5] w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 bg-[#fbf9f5] border-b border-[#e5dfd5] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-[#8c5a2b] text-white text-sm font-bold flex items-center justify-center">?</span>
+          <h3 class="text-base font-bold text-[#2c2520]">國語國字注音考卷排版工具・使用說明</h3>
+        </div>
+        <button id="btnCloseHelp" class="w-8 h-8 rounded-full hover:bg-[#ebe5db] text-[#6e645a] hover:text-[#2c2520] text-xl leading-none flex items-center justify-center transition cursor-pointer">&times;</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-5 text-sm text-[#3a332d] leading-relaxed">
+        <!-- 1. 快速開始與輸入語法 -->
+        <div class="space-y-1.5">
+          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">1</span>
+            快速開始與輸入語法
+          </h4>
+          <ul class="list-disc pl-6 space-y-1 text-[#4a423b]">
+            <li><strong>純國字自動補注音</strong>：直接貼上課文純文字，系統會自動套用臺灣標準注音。</li>
+            <li><strong>破音字手動指定</strong>：在國字後方加上括號注音（支援全形／半形），例如 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">好(ㄏㄠˋ)奇</code> 或 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">故[ㄍㄨˋ]事[˙ㄕ]</code>，系統會<strong>優先採用括號內的注音</strong>。</li>
+            <li><strong>快速標記出題</strong>：輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(ㄊㄨㄥˊ ㄏㄨㄚˋ ㄕㄨ)</code> 會直接轉為「考國字」空格；輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(白)</code> 會直接轉為「考注音」空格。</li>
+          </ul>
+        </div>
+
+        <!-- 2. 選取出題與快速鍵 -->
+        <div class="space-y-1.5">
+          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">2</span>
+            選取出題與鍵盤快速鍵
+          </h4>
+          <p class="text-[#4a423b]">在下方考卷預覽區<strong>點擊或滑鼠拖曳框選</strong>文字（支援 Shift 連選、Ctrl/Cmd 多選），即可點擊工具列按鈕或按鍵盤數字鍵切換：</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#8c5a2b]">1</kbd> 一般內文</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#8c5a2b]">2</kbd> 考國字（空國字）</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#2b5b8c]">3</kbd> 考注音（空注音）</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#4a443f]">4</kbd> 雙格皆空</div>
+          </div>
+          <p class="text-xs text-[#6e645a]">※ 設為考題的字元會自動繪製國字＋注音雙格框線，相鄰考題會自動合併為 1px 單線，絕不跑版。</p>
+        </div>
+
+        <!-- 3. 破音字即時微調 -->
+        <div class="space-y-1.5">
+          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">3</span>
+            破音字即時微調
+          </h4>
+          <p class="text-[#4a423b]">若發現自動注音有破音字誤差，直接<strong>雙擊（Double-click）</strong>預覽區該字元，即可在彈出視窗中現場修改國字、注音與出題狀態，不需回頭重找原文。</p>
+        </div>
+
+        <!-- 4. 版面與教師開關 -->
+        <div class="space-y-1.5">
+          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">4</span>
+            版面與教師實用開關
+          </h4>
+          <ul class="list-disc pl-6 space-y-1 text-[#4a423b]">
+            <li><strong>一般內文顯示注音</strong>：勾選適合低年級閱讀；取消勾選適合中高年級（僅保留考題注音）。</li>
+            <li><strong>顯示紅字解答卷</strong>：一鍵切換顯示紅字標準答案，方便同時印出學生卷與批改用解答卷。</li>
+            <li><strong>專有名詞私名號</strong>：輸入人名或地名（以逗號分隔），系統會自動在直排文字左側加上標準私名號底線。</li>
+          </ul>
+        </div>
+
+        <!-- 5. 匯出方式比較 -->
+        <div class="space-y-1.5">
+          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">5</span>
+            匯出方式比較與建議
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
+              <div class="font-bold text-[#2b5b8c] mb-1">📄 零跑版圖片 Word（.docx）</div>
+              <p class="text-[#5c5248]">100% 鎖定網頁版面，適合直接印出或在上下加上學校考卷抬頭與班級姓名欄。</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
+              <div class="font-bold text-[#6b4423] mb-1">📝 單一大表格可編輯 Word（.docx）</div>
+              <p class="text-[#5c5248]">原生 Word 單一網格表格，支援進 Word 直接改字、調字體與框線，並自動依 A4 寬度分頁。</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
+              <div class="font-bold text-[#4a443f] mb-1">🖼️ 下載 PNG 圖片</div>
+              <p class="text-[#5c5248]">高解析度圖片檔，方便直接拖曳貼進既有的 Word、簡報或線上學習單。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-3 bg-[#fbf9f5] border-t border-[#e5dfd5] flex justify-end">
+        <button id="btnCloseHelpFooter" class="px-5 py-2 rounded-lg bg-[#8c5a2b] hover:bg-[#734820] text-white text-sm font-medium transition cursor-pointer">我知道了</button>
       </div>
     </div>
   </div>
@@ -1044,16 +1166,25 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('helpModal').classList.contains('hidden')) {
+          closeHelpModal();
+          return;
+        }
+        if (!els.editModal.classList.contains('hidden')) {
+          closeEditModal();
+          return;
+        }
+        state.selectedIds.clear();
+        refreshSelectionClasses();
+        return;
+      }
       // 在輸入框或 Modal 中不觸發快捷鍵
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (e.key === '1') applyModeToSelection('normal');
       else if (e.key === '2') applyModeToSelection('test-hanzi');
       else if (e.key === '3') applyModeToSelection('test-zhuyin');
       else if (e.key === '4') applyModeToSelection('test-both');
-      else if (e.key === 'Escape') {
-        state.selectedIds.clear();
-        refreshSelectionClasses();
-      }
     });
 
     // 文章輸入即時解析
@@ -1141,6 +1272,631 @@
         showToast('圖片產生失敗，建議改用「一鍵列印 / 另存 PDF」');
       }
     });
+
+    /**
+     * =========================================================================
+     * 5. 使用說明視窗與 Word 匯出引擎（.docx 零跑版 / .doc 可編輯直排表格）
+     * =========================================================================
+     */
+    const helpModal = document.getElementById('helpModal');
+    function openHelpModal() {
+      helpModal.classList.remove('hidden');
+      helpModal.classList.add('flex');
+    }
+    function closeHelpModal() {
+      helpModal.classList.add('hidden');
+      helpModal.classList.remove('flex');
+    }
+
+    document.getElementById('btnHelp').addEventListener('click', openHelpModal);
+    document.getElementById('btnCloseHelp').addEventListener('click', closeHelpModal);
+    document.getElementById('btnCloseHelpFooter').addEventListener('click', closeHelpModal);
+    helpModal.addEventListener('click', (e) => {
+      if (e.target === helpModal) closeHelpModal();
+    });
+
+    // Word 下拉選單開關
+    const wordDropdown = document.getElementById('wordDropdown');
+    const wordExportWrapper = document.getElementById('wordExportWrapper');
+    document.getElementById('btnWordMenu').addEventListener('click', (e) => {
+      e.stopPropagation();
+      wordDropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!wordExportWrapper.contains(e.target)) {
+        wordDropdown.classList.add('hidden');
+      }
+    });
+
+    function getWorksheetFileName(ext) {
+      const rawTitle = (els.inputTitle.value || '國語國字注音考卷').trim();
+      const safeTitle = rawTitle.replace(/[\\/:*?"<>|]/g, '_');
+      const suffix = els.chkShowAnswers.checked ? '_解答卷' : '';
+      return `${safeTitle}${suffix}.${ext}`;
+    }
+
+    function triggerDownloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /**
+     * 純 JavaScript 輕量 Store-mode ZIP 封裝器（作為 JSZip CDN 的離線備援）
+     */
+    function createSimpleZipBlob(files) {
+      const crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[i] = c >>> 0;
+      }
+      const crc32 = (buf) => {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      };
+
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const f of files) {
+        const nameBytes = encoder.encode(f.name);
+        const dataBytes = (typeof f.data === 'string') ? encoder.encode(f.data) : f.data;
+        const crc = crc32(dataBytes);
+        const size = dataBytes.length;
+
+        const lh = new ArrayBuffer(30);
+        const lv = new DataView(lh);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(8, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, size, true);
+        lv.setUint32(22, size, true);
+        lv.setUint16(26, nameBytes.length, true);
+        localParts.push(new Uint8Array(lh), nameBytes, dataBytes);
+
+        const ch = new ArrayBuffer(46);
+        const cv = new DataView(ch);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, size, true);
+        cv.setUint32(24, size, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        centralParts.push(new Uint8Array(ch), nameBytes);
+
+        offset += 30 + nameBytes.length + size;
+      }
+
+      const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+      const eocd = new ArrayBuffer(22);
+      const ev = new DataView(eocd);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+
+      return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+    }
+
+    /**
+     * 模式 A：匯出標準 Word 檔 (.docx・零跑版推薦)
+     */
+    async function exportDocx() {
+      wordDropdown.classList.add('hidden');
+      state.selectedIds.clear();
+      refreshSelectionClasses();
+      showToast('正在產生標準 Word 檔 (.docx)...');
+
+      try {
+        const target = document.getElementById('essayWrapper');
+        const canvas = await html2canvas(target, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const base64Data = pngDataUrl.split(',')[1];
+        const binaryStr = atob(base64Data);
+        const pngBytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) pngBytes[i] = binaryStr.charCodeAt(i);
+
+        // 依圖片長寬比自動選擇 A4 橫式或直式，確保最佳閱讀比例
+        const isLandscape = canvas.width >= canvas.height;
+        const pageW = isLandscape ? 16838 : 11906; // twips (297mm / 210mm)
+        const pageH = isLandscape ? 11906 : 16838;
+        const orientAttr = isLandscape ? ' w:orient="landscape"' : '';
+
+        // 可印區上限（扣除左右上下各 12.7mm = 720 twips，1mm = 36000 EMU）
+        const maxEmuW = isLandscape ? 9777600 : 6645600;
+        const maxEmuH = isLandscape ? 6400000 : 9500000;
+
+        // 原始邏輯寬高轉 EMU（html2canvas scale=2，故 1 canvas px = 4762.5 EMU）
+        let cx = Math.round(canvas.width * 4762.5);
+        let cy = Math.round(canvas.height * 4762.5);
+        const scaleRatio = Math.min(1, maxEmuW / cx, maxEmuH / cy);
+        cx = Math.round(cx * scaleRatio);
+        cy = Math.round(cy * scaleRatio);
+
+        const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`;
+
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+        const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+</Relationships>`;
+
+        const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>
+    <w:p>
+      <w:pPr><w:jc w:val="center"/></w:pPr>
+      <w:r>
+        <w:drawing>
+          <wp:inline distT="0" distB="0" distL="0" distR="0">
+            <wp:extent cx="${cx}" cy="${cy}"/>
+            <wp:docPr id="1" name="ZhuyinWorksheet"/>
+            <a:graphic>
+              <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                <pic:pic>
+                  <pic:nvPicPr>
+                    <pic:cNvPr id="0" name="image1.png"/>
+                    <pic:cNvPicPr/>
+                  </pic:nvPicPr>
+                  <pic:blipFill>
+                    <a:blip r:embed="rIdImage1"/>
+                    <a:stretch><a:fillRect/></a:stretch>
+                  </pic:blipFill>
+                  <pic:spPr>
+                    <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
+                    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                  </pic:spPr>
+                </pic:pic>
+              </a:graphicData>
+            </a:graphic>
+          </wp:inline>
+        </w:drawing>
+      </w:r>
+    </w:p>
+    <w:p/>
+    <w:sectPr>
+      <w:pgSz w:w="${pageW}" w:h="${pageH}"${orientAttr}/>
+      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="450" w:footer="450" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+        let blob;
+        if (window.JSZip) {
+          const zip = new window.JSZip();
+          zip.file('[Content_Types].xml', contentTypesXml);
+          zip.file('_rels/.rels', relsXml);
+          zip.file('word/_rels/document.xml.rels', docRelsXml);
+          zip.file('word/document.xml', documentXml);
+          zip.file('word/media/image1.png', pngBytes);
+          blob = await zip.generateAsync({
+            type: 'blob',
+            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          });
+        } else {
+          blob = createSimpleZipBlob([
+            { name: '[Content_Types].xml', data: contentTypesXml },
+            { name: '_rels/.rels', data: relsXml },
+            { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+            { name: 'word/document.xml', data: documentXml },
+            { name: 'word/media/image1.png', data: pngBytes }
+          ]);
+        }
+
+        triggerDownloadBlob(blob, getWorksheetFileName('docx'));
+        showToast('零跑版圖片 Word 檔 (.docx) 下載完成！');
+      } catch (err) {
+        console.error(err);
+        showToast('Word (.docx) 匯出失敗，請稍後再試');
+      }
+    }
+
+    /**
+     * XML 特殊字元跳脫工具
+     */
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    /**
+     * 解析注音字串為 { hasNeutral, symbols, tone }
+     */
+    function parseZhuyinParts(zhuyinStr) {
+      if (!zhuyinStr) return { hasNeutral: false, symbols: [], tone: '' };
+      let str = zhuyinStr.trim();
+      const hasNeutral = str.includes('˙');
+      str = str.replace(/˙/g, '');
+      let tone = '';
+      const toneMatch = str.match(/[ˊˇˋ]/);
+      if (toneMatch) {
+        tone = toneMatch[0];
+        str = str.replace(/[ˊˇˋ]/g, '');
+      }
+      return { hasNeutral, symbols: Array.from(str), tone };
+    }
+
+    /**
+     * 取得目前選取字體對應的 Word 東亞字型名稱
+     */
+    function getWordFontName() {
+      const val = els.selectFont.value || '';
+      if (val.includes('DFKai-SB') || val.includes('標楷體')) return '標楷體';
+      if (val.includes('JhengHei')) return '微軟正黑體';
+      return '新細明體';
+    }
+
+    /**
+     * 模式 B（方案 A）：匯出原生可編輯 Word 檔 (.docx・單一大表格・聲調右上標精準對齊)
+     */
+    async function exportTableDocx() {
+      wordDropdown.classList.add('hidden');
+      state.selectedIds.clear();
+      refreshSelectionClasses();
+      showToast('正在產生單一大表格 Word 檔 (.docx)...');
+
+      try {
+        // 1. A4 直式頁面設定（單位：twips，1pt = 20 twips）
+        const PAGE_W = 11906; // 210mm
+        const PAGE_H = 16838; // 297mm
+        const MARGIN = 720;   // 12.7mm
+        const PRINT_W = PAGE_W - MARGIN * 2; // 10466 twips
+        const PRINT_H = PAGE_H - MARGIN * 2; // 15398 twips
+
+        const cellSizePx = Number(els.rangeCellSize.value) || 46;
+        const colGapPx = Number(els.rangeColGap.value) || 22;
+        const userCharsPerCol = Number(els.rangeCharsPerCol.value) || 15;
+        const showNormalZhuyin = els.chkShowNormalZhuyin.checked;
+        const showAnswers = els.chkShowAnswers.checked;
+        const titleText = els.inputTitle.value.trim();
+        const properNounIds = getProperNounIdSet();
+        const fontName = getWordFontName();
+
+        // 計算單格與欄寬（twips）
+        const cellTwips = Math.round(cellSizePx * 13.5);
+        const rowHeightTwips = cellTwips;
+        const hanziW = cellTwips;
+        const zySymW = Math.max(140, Math.round(cellTwips * 0.30));
+        const zyToneW = Math.max(84, Math.round(cellTwips * 0.16));
+        const gapW = Math.max(80, Math.round(colGapPx * 11));
+        const lineUnitW = hanziW + zySymW + zyToneW;
+
+        // 依 A4 可印高度與寬度計算每行字數與每頁直行數
+        const maxRowsByPage = Math.max(6, Math.floor(PRINT_H / rowHeightTwips));
+        const charsPerCol = Math.min(userCharsPerCol, maxRowsByPage);
+        const linesPerPage = Math.max(1, Math.floor((PRINT_W + gapW) / (lineUnitW + gapW)));
+
+        // 字級（OpenXML 半點單位 half-points，1pt = 2 half-pt）
+        const hanziHalfPt = Math.max(24, Math.round(cellSizePx * 0.88));
+        const titleHalfPt = Math.max(24, Math.round(cellSizePx * 0.82));
+        const zyHalfPt = Math.max(12, Math.round(cellSizePx * 0.32));
+        const toneHalfPt = Math.max(11, Math.round(cellSizePx * 0.30));
+        const zyLineTwips = Math.round(zyHalfPt * 10.5); // 緊密直排注音行高
+
+        // 2. 將標題與文章轉置為直行陣列（每行最多 charsPerCol 字）
+        const allLines = [];
+
+        if (titleText) {
+          const titleChars = Array.from(titleText);
+          for (let i = 0; i < titleChars.length; i += charsPerCol) {
+            const slice = titleChars.slice(i, i + charsPerCol).map(ch => ({
+              isTitle: true,
+              hanzi: ch,
+              zhuyin: '',
+              mode: 'normal'
+            }));
+            allLines.push(slice);
+          }
+        }
+
+        let currentLine = [];
+        for (const cell of state.cells) {
+          if (cell.type === 'break') {
+            if (currentLine.length > 0) {
+              allLines.push(currentLine);
+              currentLine = [];
+            }
+          } else {
+            currentLine.push(cell);
+            if (currentLine.length >= charsPerCol) {
+              allLines.push(currentLine);
+              currentLine = [];
+            }
+          }
+        }
+        if (currentLine.length > 0) allLines.push(currentLine);
+        if (allLines.length === 0) allLines.push([]);
+
+        // 3. 依 linesPerPage 自動分頁
+        const pages = [];
+        for (let i = 0; i < allLines.length; i += linesPerPage) {
+          pages.push(allLines.slice(i, i + linesPerPage));
+        }
+
+        // 輔助函式：建立儲存格框線 XML
+        const bSolid = (sz = 6, color = '222222') => `w:val="single" w:sz="${sz}" w:space="0" w:color="${color}"`;
+        const bNone = 'w:val="none" w:sz="0" w:space="0" w:color="auto"';
+        const makeBorders = (t, l, b, r) => `<w:tcBorders><w:top ${t}/><w:left ${l}/><w:bottom ${b}/><w:right ${r}/></w:tcBorders>`;
+        const zeroMargins = '<w:tcMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
+        const fontXml = `<w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}" w:eastAsia="${fontName}" w:cs="${fontName}"/>`;
+
+        // 4. 逐頁建立單一大表格 XML
+        const pageTablesXml = pages.map((pageLines, pageIdx) => {
+          // Word 表格由左至右排列，因此將直行反轉（最右側為該頁第 1 行）
+          const displayLines = [...pageLines].reverse();
+          const numLines = displayLines.length;
+
+          // 建構 <w:tblGrid>
+          let tblGridCols = '';
+          let totalTableW = 0;
+          for (let c = 0; c < numLines; c++) {
+            tblGridCols += `<w:gridCol w:w="${hanziW}"/><w:gridCol w:w="${zySymW}"/><w:gridCol w:w="${zyToneW}"/>`;
+            totalTableW += hanziW + zySymW + zyToneW;
+            if (c < numLines - 1) {
+              tblGridCols += `<w:gridCol w:w="${gapW}"/>`;
+              totalTableW += gapW;
+            }
+          }
+
+          // 建構每一列 <w:tr>
+          let rowsXml = '';
+          for (let r = 0; r < charsPerCol; r++) {
+            let cellsXml = '';
+            for (let c = 0; c < numLines; c++) {
+              const cell = displayLines[c][r];
+
+              if (!cell) {
+                // 空白格（國字欄 + 注音欄 + 聲調欄）
+                cellsXml += `
+                  <w:tc><w:tcPr><w:tcW w:w="${hanziW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="${zySymW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="${zyToneW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>`;
+              } else if (cell.isTitle) {
+                // 大題標題字元
+                const ch = escapeXml(PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi);
+                cellsXml += `
+                  <w:tc>
+                    <w:tcPr><w:tcW w:w="${hanziW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr>
+                    <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>
+                      <w:r><w:rPr>${fontXml}<w:b/><w:sz w:val="${titleHalfPt}"/><w:szCs w:val="${titleHalfPt}"/><w:color w:val="111111"/></w:rPr><w:t>${ch}</w:t></w:r>
+                    </w:p>
+                  </w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="${zySymW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
+                  <w:tc><w:tcPr><w:tcW w:w="${zyToneW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>`;
+              } else {
+                const isBoxed = cell.mode !== 'normal';
+                const hideHanzi = cell.mode === 'test-hanzi' || cell.mode === 'test-both';
+                const hideZhuyin = cell.mode === 'test-zhuyin' || cell.mode === 'test-both';
+                const isPunct = cell.hanzi && isPunctuation(cell.hanzi);
+                const hasProper = properNounIds.has(cell.id);
+
+                // 框線規則：考題雙格顯示實線，注音符號欄與聲調欄視覺合併為同一注音格
+                const hanziLeftB = hasProper ? bSolid(12, '222222') : (isBoxed ? bSolid(6, '222222') : bNone);
+                const hanziBorders = isBoxed
+                  ? makeBorders(bSolid(6), hanziLeftB, bSolid(6), bSolid(6))
+                  : makeBorders(bNone, hanziLeftB, bNone, bNone);
+
+                const zySymBorders = isBoxed
+                  ? makeBorders(bSolid(6), bSolid(6), bSolid(6), bNone)
+                  : makeBorders(bNone, bNone, bNone, bNone);
+
+                const zyToneBorders = isBoxed
+                  ? makeBorders(bSolid(6), bNone, bSolid(6), bSolid(6))
+                  : makeBorders(bNone, bNone, bNone, bNone);
+
+                // 國字內容
+                const rawHanzi = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi || '';
+                let hanziRunXml = '';
+                if (rawHanzi && (!hideHanzi || showAnswers)) {
+                  const hColor = hideHanzi ? 'D32F2F' : '111111';
+                  hanziRunXml = `<w:r><w:rPr>${fontXml}<w:sz w:val="${hanziHalfPt}"/><w:szCs w:val="${hanziHalfPt}"/><w:color w:val="${hColor}"/></w:rPr><w:t>${escapeXml(rawHanzi)}</w:t></w:r>`;
+                }
+
+                // 注音與聲調內容
+                let zySymRunsXml = '';
+                let zyToneRunsXml = '';
+                const shouldRenderZhuyin = !isPunct && cell.zhuyin && (
+                  hideZhuyin ? showAnswers : (isBoxed || showNormalZhuyin)
+                );
+
+                if (shouldRenderZhuyin) {
+                  const { hasNeutral, symbols, tone } = parseZhuyinParts(cell.zhuyin);
+                  const zColor = hideZhuyin ? 'D32F2F' : '111111';
+                  const zyRPr = `<w:rPr>${fontXml}<w:sz w:val="${zyHalfPt}"/><w:szCs w:val="${zyHalfPt}"/><w:color w:val="${zColor}"/></w:rPr>`;
+
+                  // 注音符號欄（輕聲置頂 + 1~3 碼直排堆疊）
+                  const stackLines = [];
+                  if (hasNeutral) stackLines.push('˙');
+                  symbols.forEach(s => stackLines.push(s));
+
+                  zySymRunsXml = stackLines.map((sym, idx) => {
+                    const br = idx < stackLines.length - 1 ? '<w:br/>' : '';
+                    return `<w:r>${zyRPr}<w:t>${escapeXml(sym)}</w:t>${br}</w:r>`;
+                  }).join('');
+
+                  // 聲調欄（精準對齊最後一個注音符號的右上上標）
+                  if (tone) {
+                    const emptyPrefixCount = Math.max(0, stackLines.length - 1);
+                    let prefixXml = '';
+                    for (let k = 0; k < emptyPrefixCount; k++) {
+                      prefixXml += `<w:r>${zyRPr}<w:t xml:space="preserve"> </w:t><w:br/></w:r>`;
+                    }
+                    const toneRPr = `<w:rPr>${fontXml}<w:sz w:val="${toneHalfPt}"/><w:szCs w:val="${toneHalfPt}"/><w:color w:val="${zColor}"/><w:position w:val="3"/></w:rPr>`;
+                    zyToneRunsXml = `${prefixXml}<w:r>${toneRPr}<w:t>${escapeXml(tone)}</w:t></w:r>`;
+                  }
+                }
+
+                const zyPPr = `<w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0" w:line="${zyLineTwips}" w:lineRule="exact"/></w:pPr>`;
+                const tonePPr = `<w:pPr><w:jc w:val="left"/><w:spacing w:before="0" w:after="0" w:line="${zyLineTwips}" w:lineRule="exact"/></w:pPr>`;
+
+                cellsXml += `
+                  <w:tc>
+                    <w:tcPr><w:tcW w:w="${hanziW}" w:type="dxa"/>${hanziBorders}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr>
+                    <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>${hanziRunXml}</w:p>
+                  </w:tc>
+                  <w:tc>
+                    <w:tcPr><w:tcW w:w="${zySymW}" w:type="dxa"/>${zySymBorders}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr>
+                    <w:p>${zyPPr}${zySymRunsXml}</w:p>
+                  </w:tc>
+                  <w:tc>
+                    <w:tcPr><w:tcW w:w="${zyToneW}" w:type="dxa"/>${zyToneBorders}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr>
+                    <w:p>${tonePPr}${zyToneRunsXml}</w:p>
+                  </w:tc>`;
+              }
+
+              // 行距空白欄（最後一行右側不加）
+              if (c < numLines - 1) {
+                cellsXml += `<w:tc><w:tcPr><w:tcW w:w="${gapW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>`;
+              }
+            }
+
+            rowsXml += `<w:tr><w:trPr><w:trHeight w:val="${rowHeightTwips}" w:hRule="exact"/></w:trPr>${cellsXml}</w:tr>`;
+          }
+
+          const pageBreak = pageIdx < pages.length - 1
+            ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+            : '';
+
+          return `
+            <w:tbl>
+              <w:tblPr>
+                <w:tblW w:w="${totalTableW}" w:type="dxa"/>
+                <w:jc w:val="right"/>
+                <w:tblLayout w:type="fixed"/>
+                <w:tblBorders>
+                  <w:top ${bNone}/><w:left ${bNone}/><w:bottom ${bNone}/><w:right ${bNone}/>
+                  <w:insideH ${bNone}/><w:insideV ${bNone}/>
+                </w:tblBorders>
+                <w:tblCellMar>
+                  <w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>
+                  <w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>
+                </w:tblCellMar>
+              </w:tblPr>
+              <w:tblGrid>${tblGridCols}</w:tblGrid>
+              ${rowsXml}
+            </w:tbl>
+            ${pageBreak}`;
+        }).join('');
+
+        // 5. 封裝標準 OpenXML (.docx)
+        const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+        const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+        const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        ${fontXml}
+        <w:sz w:val="22"/><w:szCs w:val="22"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+</w:styles>`;
+
+        const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    ${pageTablesXml}
+    <w:p/>
+    <w:sectPr>
+      <w:pgSz w:w="${PAGE_W}" w:h="${PAGE_H}"/>
+      <w:pgMar w:top="${MARGIN}" w:right="${MARGIN}" w:bottom="${MARGIN}" w:left="${MARGIN}" w:header="450" w:footer="450" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+        let blob;
+        if (window.JSZip) {
+          const zip = new window.JSZip();
+          zip.file('[Content_Types].xml', contentTypesXml);
+          zip.file('_rels/.rels', relsXml);
+          zip.file('word/_rels/document.xml.rels', docRelsXml);
+          zip.file('word/styles.xml', stylesXml);
+          zip.file('word/document.xml', documentXml);
+          blob = await zip.generateAsync({
+            type: 'blob',
+            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          });
+        } else {
+          blob = createSimpleZipBlob([
+            { name: '[Content_Types].xml', data: contentTypesXml },
+            { name: '_rels/.rels', data: relsXml },
+            { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+            { name: 'word/styles.xml', data: stylesXml },
+            { name: 'word/document.xml', data: documentXml }
+          ]);
+        }
+
+        const rawTitle = (els.inputTitle.value || '國語國字注音考卷').trim().replace(/[\\/:*?"<>|]/g, '_');
+        const suffix = showAnswers ? '_解答卷' : '';
+        triggerDownloadBlob(blob, `${rawTitle}${suffix}_單一大表格.docx`);
+        showToast('單一大表格 Word 檔 (.docx) 下載完成！');
+      } catch (err) {
+        console.error(err);
+        showToast('單一大表格 Word (.docx) 匯出失敗，請稍後再試');
+      }
+    }
+
+    document.getElementById('btnExportDocx').addEventListener('click', exportDocx);
+    document.getElementById('btnExportDoc').addEventListener('click', exportTableDocx);
 
     // 初始化載入含括號標記範例
     window.addEventListener('DOMContentLoaded', () => {
