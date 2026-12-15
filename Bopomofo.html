@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bopomofo V5.1</title>
+  <title>Bopomofo V5.2</title>
   <!-- Google Fonts：免費商用繁體中文字型（非必要；離線時改用電腦內建字型，且不阻擋頁面顯示） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,9 +42,8 @@
     /* 直排主容器：由上而下排列，滿行後由右至左換行 */
     .vertical-essay-wrapper {
       display: flex;
-      flex-direction: row-reverse; /* 標題在最右，內文往左展開 */
+      flex-direction: row-reverse; /* 靠右對齊，過寬時往左捲動 */
       align-items: flex-start;
-      gap: calc(var(--col-gap) + 12px);
       overflow-x: auto;
       padding: 28px 32px;
       min-height: 420px;
@@ -67,6 +66,22 @@
 
     .worksheet-title-col.is-italic {
       font-style: italic;
+    }
+
+    /* 段：每行字數少時，一頁可上下排好幾段 */
+    .essay-bands {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: calc(var(--cell-size) * 0.8);
+      flex-shrink: 0;
+    }
+
+    .essay-band {
+      display: flex;
+      flex-direction: row-reverse; /* 標題在最右，內文往左展開 */
+      align-items: flex-start;
+      gap: calc(var(--col-gap) + 12px);
     }
 
     /* 內文容器：每一直行是一個獨立的 .essay-col，由右至左排列 */
@@ -267,10 +282,6 @@
         box-shadow: none;
       }
       .print-page {
-        display: flex;
-        flex-direction: row-reverse;
-        align-items: flex-start;
-        gap: calc(var(--col-gap) + 12px);
         break-inside: avoid;
         break-after: page;
       }
@@ -419,7 +430,7 @@
             <span>每行字數（行高）</span>
             <span id="valCharsPerCol" class="font-mono font-semibold">15 字</span>
           </div>
-          <input id="rangeCharsPerCol" type="range" min="8" max="24" value="15" class="w-full accent-[#8c5a2b]" />
+          <input id="rangeCharsPerCol" type="range" min="4" max="24" value="15" class="w-full accent-[#8c5a2b]" />
         </div>
       </div>
     </section>
@@ -476,8 +487,9 @@
     <!-- 考卷直排預覽區 -->
     <section id="paperContainer" class="paper-sheet rounded-2xl border border-[#e5dfd5] overflow-hidden">
       <div id="essayWrapper" class="vertical-essay-wrapper">
-        <div id="worksheetTitle" class="worksheet-title-col">一、填入國字或注音</div>
-        <div id="essayGrid" class="essay-grid"></div>
+        <div id="essayGrid" class="essay-bands">
+          <div class="essay-band"><div id="worksheetTitle" class="worksheet-title-col">一、填入國字或注音</div></div>
+        </div>
       </div>
     </section>
 
@@ -588,6 +600,7 @@
           <ul class="list-disc pl-6 space-y-1 text-[#4a423b]">
             <li><strong>全卷與局部格式</strong>：字型選單旁的 <strong>B／I</strong> 控制全卷粗斜體；選字工具列的 <strong>B／I／5</strong> 可針對特定字詞獨立覆寫。粗體會連同注音一起加粗；斜體只套用在國字，注音保持直立。</li>
             <li><strong>私名號</strong>：在「專有名詞私名號」欄填入人名、地名（逗號分隔），全文相同的詞會一次標上；也可選字後按 <strong>5</strong> 個別加上或取消。</li>
+            <li><strong>版面調整</strong>：每行可設 4～24 字。字數少時，會自動在同一頁上下排成數段（先右到左，再接下一段）；字數多時改用直式紙張。</li>
             <li><strong>本機字型與教師開關</strong>：可匯入 ToneOZ 等 <code class="bg-[#f3efe8] px-1 rounded">.ttf/.otf/.woff2</code> 字型，並一鍵切換「一般內文顯示注音」與「顯示紅字解答卷」。每次開啟都從學生卷開始，避免誤印答案。</li>
           </ul>
         </div>
@@ -1048,9 +1061,61 @@
 
       const batchProperSet = getBatchProperNounIdSet();
       const lines = splitCellsToLines(Number(els.rangeCharsPerCol.value) || 15);
-      els.essayGrid.replaceChildren(...lines.map(line => createColumnElement(line, batchProperSet)));
+      const plan = getPagePlan();
+      // 一頁能排多段時，預覽照列印結果分段；只能排一段時維持一整排、左右捲動
+      const bands = plan.bandsPerPage > 1 ? splitLinesToBands(lines, plan) : [lines];
+      els.essayGrid.replaceChildren(...bands.map((band, i) =>
+        createBandElement(band, batchProperSet, i === 0 ? els.worksheetTitle : null)));
       updateSelectedCount();
       updateFormatButtonsState();
+    }
+
+    /**
+     * 計算 A4 版面：紙張方向、縮放、每段可排幾行、每頁可排幾段（預覽、列印、PNG 共用）
+     */
+    function getPagePlan() {
+      const MM = 96 / 25.4;
+      const LONG = 273 * MM;   // A4 扣除 12mm 邊界後的可印長邊
+      const SHORT = 186 * MM;  // 可印短邊
+      const cellSize = Number(els.rangeCellSize.value) || 46;
+      const charsPerCol = Number(els.rangeCharsPerCol.value) || 15;
+      const colGap = getColGapPx();
+      const unitW = cellSize + Math.round(cellSize * 0.44);
+      const colH = (cellSize - 1) * charsPerCol + 4;
+      const bandGap = cellSize * 0.8; // 與 .essay-bands 的 gap 一致
+
+      // 直行放得進橫式（容許縮小 7% 以內）就用橫式，否則改直式；連直式都放不下才等比縮小
+      const landscape = colH * 0.93 <= SHORT;
+      const pageH = landscape ? SHORT : LONG;
+      const zoom = Math.min(1, pageH / colH);
+      const usableW = (landscape ? LONG : SHORT) / zoom - 8; // 預留最左行私名號的位置
+      const titleW = els.inputTitle.value.trim() ? els.worksheetTitle.offsetWidth + colGap + 12 : 0;
+      const colsIn = width => Math.max(1, Math.floor((width + colGap) / (unitW + colGap)));
+      return {
+        landscape,
+        zoom,
+        bandGap,
+        firstCols: colsIn(usableW - titleW), // 第一段要留位置給標題
+        cols: colsIn(usableW),
+        bandsPerPage: Math.max(1, Math.floor((pageH / zoom + bandGap) / (colH + bandGap)))
+      };
+    }
+
+    function splitLinesToBands(lines, plan) {
+      const bands = [lines.slice(0, plan.firstCols)];
+      for (let i = plan.firstCols; i < lines.length; i += plan.cols) bands.push(lines.slice(i, i + plan.cols));
+      return bands;
+    }
+
+    function createBandElement(lines, batchProperSet, titleEl) {
+      const band = document.createElement('div');
+      band.className = 'essay-band';
+      const grid = document.createElement('div');
+      grid.className = 'essay-grid';
+      grid.append(...lines.map(line => createColumnElement(line, batchProperSet)));
+      if (titleEl) band.appendChild(titleEl);
+      band.appendChild(grid);
+      return band;
     }
 
     function createColumnElement(line, batchProperSet) {
@@ -1649,8 +1714,8 @@
       els.valCharsPerCol.textContent = `${els.rangeCharsPerCol.value} 字`;
       syncCssVariables();
     }
-    els.rangeCellSize.addEventListener('input', () => { syncLayoutControls(); recordChange('cellSize'); });
-    els.rangeColGap.addEventListener('input', () => { syncLayoutControls(); recordChange('colGap'); });
+    els.rangeCellSize.addEventListener('input', () => { syncLayoutControls(); renderWorksheet(); recordChange('cellSize'); });
+    els.rangeColGap.addEventListener('input', () => { syncLayoutControls(); renderWorksheet(); recordChange('colGap'); });
     els.rangeCharsPerCol.addEventListener('input', () => {
       syncLayoutControls();
       renderWorksheet(); // 每行字數改變，需重新分行
@@ -1884,8 +1949,10 @@
 
       if (titleText) {
         const titleChars = Array.from(titleText);
-        for (let i = 0; i < titleChars.length; i += charsPerCol) {
-          allLines.push(titleChars.slice(i, i + charsPerCol).map(ch => ({
+        // 標題放不進一行時平均分行，避免最後一行只剩一個字
+        const perLine = Math.ceil(titleChars.length / Math.ceil(titleChars.length / charsPerCol));
+        for (let i = 0; i < titleChars.length; i += perLine) {
+          allLines.push(titleChars.slice(i, i + perLine).map(ch => ({
             isTitle: true,
             hanzi: ch,
             zhuyin: '',
@@ -1940,45 +2007,22 @@
       state.selectedIds.clear();
       refreshSelectionClasses();
 
-      const MM = 96 / 25.4;
-      const LONG = 273 * MM;   // A4 扣除 12mm 邊界後的可印長邊
-      const SHORT = 186 * MM;  // 可印短邊
-      const cellSize = Number(els.rangeCellSize.value) || 46;
-      const charsPerCol = Number(els.rangeCharsPerCol.value) || 15;
-      const colGap = getColGapPx();
-      const unitW = cellSize + Math.round(cellSize * 0.44);
-      const lines = splitCellsToLines(charsPerCol);
-      const colH = (cellSize - 1) * charsPerCol + 4;
+      const plan = getPagePlan();
+      printPageStyle.textContent = `@page { size: A4 ${plan.landscape ? 'landscape' : 'portrait'}; margin: 12mm; }`;
 
-      // 直行放得進橫式（容許縮小 7% 以內）就用橫式，否則改直式；連直式都放不下才等比縮小
-      const landscape = colH * 0.93 <= SHORT;
-      const pageW = landscape ? LONG : SHORT;
-      const zoom = Math.min(1, (landscape ? SHORT : LONG) / colH);
-      printPageStyle.textContent = `@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 12mm; }`;
-
-      const usableW = pageW / zoom - 8; // 預留最左行私名號的位置
-      const hasTitle = Boolean(els.inputTitle.value.trim());
-      const titleW = hasTitle ? els.worksheetTitle.offsetWidth + colGap + 12 : 0;
-      const colsIn = width => Math.max(1, Math.floor((width + colGap) / (unitW + colGap)));
-
+      const title = els.worksheetTitle.cloneNode(true);
+      title.removeAttribute('id');
       const batchProperSet = getBatchProperNounIdSet();
+      const bands = splitLinesToBands(splitCellsToLines(Number(els.rangeCharsPerCol.value) || 15), plan)
+        .map((band, i) => createBandElement(band, batchProperSet, i === 0 ? title : null));
+
       const pages = [];
-      for (let start = 0; start < lines.length || pages.length === 0;) {
-        const count = colsIn(pages.length === 0 ? usableW - titleW : usableW);
+      for (let i = 0; i < bands.length; i += plan.bandsPerPage) {
         const page = document.createElement('div');
-        page.className = 'print-page';
-        page.style.zoom = zoom;
-        if (pages.length === 0 && hasTitle) {
-          const title = els.worksheetTitle.cloneNode(true);
-          title.removeAttribute('id');
-          page.appendChild(title);
-        }
-        const grid = document.createElement('div');
-        grid.className = 'essay-grid';
-        lines.slice(start, start + count).forEach(line => grid.appendChild(createColumnElement(line, batchProperSet)));
-        page.appendChild(grid);
+        page.className = 'print-page essay-bands';
+        page.style.zoom = plan.zoom;
+        page.append(...bands.slice(i, i + plan.bandsPerPage));
         pages.push(page);
-        start += count;
       }
 
       printRoot.classList.toggle('hide-normal-zhuyin', !els.chkShowNormalZhuyin.checked);
@@ -2009,9 +2053,15 @@
         const padX = 36;
         const padY = 32;
         const unitW = cellSize + zyW;
-        const totalW = padX * 2 + lines.length * unitW + Math.max(0, lines.length - 1) * colGap;
+        // 與預覽相同：一頁能排多段時上下分段，否則維持一整排
+        const plan = getPagePlan();
+        const colsPerBand = plan.bandsPerPage > 1 ? plan.cols : lines.length;
+        const bandCols = Math.min(colsPerBand, lines.length);
+        const bandCount = Math.ceil(lines.length / colsPerBand);
+        const totalW = padX * 2 + bandCols * unitW + Math.max(0, bandCols - 1) * colGap;
         const maxRows = Math.max(1, ...lines.map(l => l.length));
-        const totalH = padY * 2 + maxRows * cellSize;
+        const bandStep = maxRows * cellSize + Math.round(plan.bandGap);
+        const totalH = padY * 2 + bandCount * bandStep - Math.round(plan.bandGap);
         // 畫布過大會產生空白圖片，長文時自動降低倍率
         const scale = Math.min(2, 16000 / totalW, 16000 / totalH);
 
@@ -2033,10 +2083,11 @@
 
         // 由右至左繪製每一直行（lines[0] 在最右側）
         lines.forEach((line, lineIdx) => {
-          const x = totalW - padX - unitW - lineIdx * (unitW + colGap);
+          const x = totalW - padX - unitW - (lineIdx % colsPerBand) * (unitW + colGap);
+          const bandY = padY + Math.floor(lineIdx / colsPerBand) * bandStep;
 
           line.forEach((cell, rowIdx) => {
-            const y = padY + rowIdx * cellSize;
+            const y = bandY + rowIdx * cellSize;
 
             if (cell.isTitle) {
               const ch = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi;
@@ -2253,7 +2304,10 @@
 
         const maxRowsByPage = Math.max(6, Math.floor((PRINT_H - 200) / rowHeightTwips));
         const charsPerCol = Math.min(userCharsPerCol, maxRowsByPage);
-        const linesPerPage = Math.max(1, Math.floor((PRINT_W + gapW) / (lineUnitW + gapW)));
+        const linesPerBand = Math.max(1, Math.floor((PRINT_W + gapW) / (lineUnitW + gapW)));
+        // 每行字數少時，一頁上下排多個表格
+        const bandGapTwips = Math.round(cellTwips * 0.8);
+        const bandsPerPage = Math.max(1, Math.floor((PRINT_H - 200 + bandGapTwips) / (charsPerCol * rowHeightTwips + bandGapTwips)));
 
         const hanziHalfPt = Math.max(24, Math.round(cellSizePx * 0.88));
         const titleHalfPt = Math.max(24, Math.round(cellSizePx * 0.82));
@@ -2262,9 +2316,9 @@
         const zyLineTwips = Math.round(zyHalfPt * 10.5);
 
         const allLines = buildVerticalLines(charsPerCol);
-        const pages = [];
-        for (let i = 0; i < allLines.length; i += linesPerPage) {
-          pages.push(allLines.slice(i, i + linesPerPage));
+        const bands = [];
+        for (let i = 0; i < allLines.length; i += linesPerBand) {
+          bands.push(allLines.slice(i, i + linesPerBand));
         }
 
         const bSolid = (sz = 6, color = '222222') => `w:val="single" w:sz="${sz}" w:space="0" w:color="${color}"`;
@@ -2276,7 +2330,7 @@
         // 表格後的段落壓到 1pt 高，避免滿頁時被擠到下一頁而多出空白頁
         const tinyPPr = '<w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr>';
 
-        const pageTablesXml = pages.map((pageLines, pageIdx) => {
+        const pageTablesXml = bands.map((pageLines, bandIdx) => {
           const displayLines = [...pageLines].reverse();
           const numLines = displayLines.length;
 
@@ -2403,9 +2457,12 @@
             rowsXml += `<w:tr><w:trPr><w:trHeight w:val="${rowHeightTwips}" w:hRule="exact"/></w:trPr>${cellsXml}</w:tr>`;
           }
 
-          const pageBreak = pageIdx < pages.length - 1
-            ? `<w:p>${tinyPPr}<w:r><w:br w:type="page"/></w:r></w:p>`
-            : '';
+          let separator = '';
+          if (bandIdx < bands.length - 1) {
+            separator = (bandIdx + 1) % bandsPerPage === 0
+              ? `<w:p>${tinyPPr}<w:r><w:br w:type="page"/></w:r></w:p>`
+              : `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${bandGapTwips}" w:lineRule="exact"/></w:pPr></w:p>`;
+          }
 
           return `
             <w:tbl>
@@ -2425,7 +2482,7 @@
               <w:tblGrid>${tblGridCols}</w:tblGrid>
               ${rowsXml}
             </w:tbl>
-            ${pageBreak}`;
+            ${separator}`;
         }).join('');
 
         const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
