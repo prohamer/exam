@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BopomofoV2</title>
+  <title>Bopomofo V3</title>
+  <!-- Google Fonts：免費商用繁體中文字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Iansui&family=Klee+One:wght@400;600&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- pinyin-pro：純國字自動轉拼音引擎 -->
@@ -143,7 +147,7 @@
       justify-content: center;
       position: relative;
       flex-shrink: 0;
-      font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Sans TC", sans-serif;
+      font-family: var(--worksheet-font), "DFKai-SB", "BiauKai", "標楷體", "Noto Sans TC", sans-serif;
     }
 
     /* 考題狀態：國字格與注音格「兩格皆畫實體框線」 */
@@ -185,12 +189,12 @@
       text-align: center;
     }
 
-    /* 二、三、四聲緊貼最後一個注音符號右側 */
+    /* 二、三、四聲緊貼最後一個注音符號右上方（符合臺灣標準注音位置） */
     .zy-tone {
       position: absolute;
-      left: 92%;
-      top: 50%;
-      transform: translateY(-50%);
+      left: 88%;
+      top: 0;
+      transform: translateY(-38%);
       font-size: calc(var(--cell-size) * 0.22);
       line-height: 1;
       white-space: nowrap;
@@ -340,12 +344,23 @@
             class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cfc4] focus:outline-none focus:ring-2 focus:ring-[#8c5a2b]/40 focus:border-[#8c5a2b]" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-[#5c5248] mb-1.5">考卷字體</label>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-[#5c5248]">考卷字體</label>
+            <button id="btnImportFont" type="button" title="支援 ToneOZ 等 .ttf / .otf / .woff2 免費字型檔"
+              class="text-[11px] font-medium text-[#2b5b8c] hover:text-[#1d4268] hover:underline cursor-pointer">
+              + 匯入本機字型
+            </button>
+            <input id="inputLocalFont" type="file" accept=".ttf,.otf,.woff,.woff2" class="hidden" />
+          </div>
           <select id="selectFont"
             class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cfc4] bg-white focus:outline-none focus:ring-2 focus:ring-[#8c5a2b]/40 focus:border-[#8c5a2b]">
             <option value='"DFKai-SB", "BiauKai", "標楷體", "TW-Kai", "KaiTi", serif'>標楷體（國小標準）</option>
-            <option value='"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif'>正黑體（清晰現代）</option>
-            <option value='"PMingLiU", "MingLiU", "新細明體", "Noto Serif TC", serif'>明體 / 宋體（出版風格）</option>
+            <option value='"Iansui", "DFKai-SB", "標楷體", serif'>芫荽體（免費商用硬筆楷體）</option>
+            <option value='"LXGW WenKai TC", "DFKai-SB", serif'>霞鶩文楷／手寫體（免費商用）</option>
+            <option value='"Zen Maru Gothic", "Microsoft JhengHei", sans-serif'>圓體字（Zen Maru Gothic）</option>
+            <option value='"Noto Serif TC", "PMingLiU", "新細明體", serif'>思源宋體（Noto Serif TC）</option>
+            <option value='"Noto Sans TC", "Microsoft JhengHei", sans-serif'>思源黑體（Noto Sans TC）</option>
+            <option value='"Klee One", "LXGW WenKai TC", serif'>粉圓／手寫風格（Klee One）</option>
           </select>
         </div>
         <div class="flex flex-col justify-end gap-2 pb-0.5">
@@ -1204,6 +1219,38 @@
       document.documentElement.style.setProperty('--worksheet-font', els.selectFont.value);
     });
 
+    // 匯入本機字型（支援 ToneOZ 等 .ttf / .otf / .woff2 字型檔）
+    const btnImportFont = document.getElementById('btnImportFont');
+    const inputLocalFont = document.getElementById('inputLocalFont');
+    btnImportFont.addEventListener('click', () => inputLocalFont.click());
+    inputLocalFont.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        showToast(`正在載入字型：${file.name}...`);
+        const buffer = await file.arrayBuffer();
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/["']/g, '');
+        const familyId = `LocalFont_${Date.now()}`;
+        const fontFace = new FontFace(familyId, buffer);
+        await fontFace.load();
+        document.fonts.add(fontFace);
+
+        const opt = document.createElement('option');
+        opt.value = `"${familyId}", "DFKai-SB", "標楷體", serif`;
+        opt.dataset.wordFont = cleanName;
+        opt.textContent = `本機字型：${cleanName}`;
+        els.selectFont.appendChild(opt);
+        els.selectFont.value = opt.value;
+        document.documentElement.style.setProperty('--worksheet-font', opt.value);
+        showToast(`已成功套用本機字型：${cleanName}`);
+      } catch (err) {
+        console.error(err);
+        showToast('字型載入失敗，請確認檔案為有效的 .ttf / .otf / .woff2 格式');
+      } finally {
+        inputLocalFont.value = '';
+      }
+    });
+
     els.rangeCellSize.addEventListener('input', () => {
       const val = Number(els.rangeCellSize.value);
       els.valCellSize.textContent = `${val}px`;
@@ -1559,7 +1606,17 @@
      * 取得目前選取字體對應的 Word 東亞字型名稱
      */
     function getWordFontName() {
+      const selectedOpt = els.selectFont.options[els.selectFont.selectedIndex];
+      if (selectedOpt && selectedOpt.dataset.wordFont) {
+        return selectedOpt.dataset.wordFont;
+      }
       const val = els.selectFont.value || '';
+      if (val.includes('Iansui')) return 'Iansui';
+      if (val.includes('LXGW WenKai TC')) return 'LXGW WenKai TC';
+      if (val.includes('Zen Maru Gothic')) return 'Zen Maru Gothic';
+      if (val.includes('Noto Serif TC')) return 'Noto Serif TC';
+      if (val.includes('Noto Sans TC')) return 'Noto Sans TC';
+      if (val.includes('Klee One')) return 'Klee One';
       if (val.includes('DFKai-SB') || val.includes('標楷體')) return '標楷體';
       if (val.includes('JhengHei')) return '微軟正黑體';
       return '新細明體';
@@ -1760,7 +1817,8 @@
                     for (let k = 0; k < emptyPrefixCount; k++) {
                       prefixXml += `<w:r>${zyRPr}<w:t xml:space="preserve"> </w:t><w:br/></w:r>`;
                     }
-                    const toneRPr = `<w:rPr>${fontXml}<w:sz w:val="${toneHalfPt}"/><w:szCs w:val="${toneHalfPt}"/><w:color w:val="${zColor}"/><w:position w:val="3"/></w:rPr>`;
+                    const toneRaiseHalfPt = Math.max(6, Math.round(zyHalfPt * 0.48));
+                    const toneRPr = `<w:rPr>${fontXml}<w:sz w:val="${toneHalfPt}"/><w:szCs w:val="${toneHalfPt}"/><w:color w:val="${zColor}"/><w:position w:val="${toneRaiseHalfPt}"/></w:rPr>`;
                     zyToneRunsXml = `${prefixXml}<w:r>${toneRPr}<w:t>${escapeXml(tone)}</w:t></w:r>`;
                   }
                 }
