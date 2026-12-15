@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bopomofo V5.4</title>
+  <title>Bopomofo V5.5</title>
   <!-- Google Fonts：免費商用繁體中文字型（非必要；離線時改用電腦內建字型，且不阻擋頁面顯示） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -654,7 +654,7 @@
             </div>
             <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
               <div class="font-bold text-[#2b5b8c] mb-1">📄 匯出 Word</div>
-              <p class="text-[#5c5248]">原生單一大表格（聲調獨立欄位對齊），進 Word 可直接改字、調框線，並自動選擇橫式或直式、自動分頁。</p>
+              <p class="text-[#5c5248]">原生單一大表格（聲調獨立欄位對齊），進 Word 可直接改字、調框線，並自動選擇橫式或直式、自動分頁。字型請先在工具選好再匯出；在 Word 全選改字型，聲調可能會被切掉。</p>
             </div>
             <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
               <div class="font-bold text-[#4a443f] mb-1">🖼️ 下載圖片</div>
@@ -2334,6 +2334,8 @@
         const bNone = 'w:val="none" w:sz="0" w:space="0" w:color="auto"';
         const makeBorders = (t, l, b, r) => `<w:tcBorders><w:top ${t}/><w:left ${l}/><w:bottom ${b}/><w:right ${r}/></w:tcBorders>`;
         const zeroMargins = '<w:tcMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
+        // 聲調一律用標楷體：其他字型的聲調畫在字框上緣，往上提之後會超出 Word 的固定行高而被切掉
+        const toneFontXml = '<w:rFonts w:ascii="標楷體" w:hAnsi="標楷體" w:eastAsia="標楷體" w:cs="標楷體"/>';
         const fontXml = `<w:rFonts w:ascii="${escapeXml(fontName)}" w:hAnsi="${escapeXml(fontName)}" w:eastAsia="${escapeXml(fontName)}" w:cs="${escapeXml(fontName)}"/>`;
 
         // 表格後的段落壓到 1pt 高，避免滿頁時被擠到下一頁而多出空白頁
@@ -2417,7 +2419,9 @@
                 if (shouldRenderZhuyin) {
                   const { hasNeutral, symbols, tone } = parseZhuyinParts(cell.zhuyin);
                   const zColor = hideZhuyin ? 'D32F2F' : '111111';
-                  const zyRPr = `<w:rPr>${fontXml}${boldXml}<w:color w:val="${zColor}"/><w:sz w:val="${zyHalfPt}"/><w:szCs w:val="${zyHalfPt}"/></w:rPr>`;
+                  const makeZyRPr = font => `<w:rPr>${font}${boldXml}<w:color w:val="${zColor}"/><w:sz w:val="${zyHalfPt}"/><w:szCs w:val="${zyHalfPt}"/></w:rPr>`;
+                  const zyRPr = makeZyRPr(fontXml);
+                  const zyMarkRPr = makeZyRPr(toneFontXml); // 輕聲點、聲調欄的佔位行
 
                   const stackLines = [];
                   if (hasNeutral) stackLines.push('˙');
@@ -2425,23 +2429,23 @@
 
                   zySymRunsXml = stackLines.map((sym, idx) => {
                     const br = idx < stackLines.length - 1 ? '<w:br/>' : '';
-                    return `<w:r>${zyRPr}<w:t>${escapeXml(sym)}</w:t>${br}</w:r>`;
+                    return `<w:r>${sym === '˙' ? zyMarkRPr : zyRPr}<w:t>${escapeXml(sym)}</w:t>${br}</w:r>`;
                   }).join('');
 
                   if (tone) {
                     const emptyPrefixCount = Math.max(0, stackLines.length - 1);
                     let prefixXml = '';
                     for (let k = 0; k < emptyPrefixCount; k++) {
-                      prefixXml += `<w:r>${zyRPr}<w:t xml:space="preserve"> </w:t><w:br/></w:r>`;
+                      prefixXml += `<w:r>${zyMarkRPr}<w:t xml:space="preserve"> </w:t><w:br/></w:r>`;
                     }
                     const toneRaiseHalfPt = Math.max(6, Math.round(zyHalfPt * 0.48));
-                    const toneRPr = `<w:rPr>${fontXml}${boldXml}<w:color w:val="${zColor}"/><w:position w:val="${toneRaiseHalfPt}"/><w:sz w:val="${toneHalfPt}"/><w:szCs w:val="${toneHalfPt}"/></w:rPr>`;
+                    const toneRPr = `<w:rPr>${toneFontXml}${boldXml}<w:color w:val="${zColor}"/><w:position w:val="${toneRaiseHalfPt}"/><w:sz w:val="${toneHalfPt}"/><w:szCs w:val="${toneHalfPt}"/></w:rPr>`;
                     zyToneRunsXml = `${prefixXml}<w:r>${toneRPr}<w:t>${escapeXml(tone)}</w:t></w:r>`;
                   }
                 }
 
                 const zyPPr = `<w:pPr><w:spacing w:before="0" w:after="0" w:line="${zyLineTwips}" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr>`;
-                const tonePPr = `<w:pPr><w:spacing w:before="0" w:after="0" w:line="${zyLineTwips}" w:lineRule="exact"/><w:jc w:val="left"/></w:pPr>`;
+                const tonePPr = `<w:pPr><w:spacing w:before="0" w:after="0" w:line="${zyLineTwips}" w:lineRule="exact"/><w:jc w:val="left"/><w:rPr>${toneFontXml}</w:rPr></w:pPr>`;
 
                 cellsXml += `
                   <w:tc>
