@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bopomofo V3</title>
+  <title>Bopomofo V4</title>
   <!-- Google Fonts：免費商用繁體中文字型 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,10 +12,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- pinyin-pro：純國字自動轉拼音引擎 -->
   <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.26.0/dist/index.js"></script>
-  <!-- html2canvas：高解析度 PNG 匯出 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <!-- JSZip：標準 OpenXML .docx 封裝（含純 JS 備援引擎） -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
       --bg-warm: #f6f4ef;
@@ -25,7 +21,7 @@
       --accent-brown-hover: #523318;
       --cell-size: 46px;         /* 國字格寬高（正方形） */
       --zhuyin-width: 20px;      /* 注音格寬度 */
-      --col-gap: 22px;           /* 直排行距 */
+      --col-gap: 24px;           /* 直排行距 */
       --chars-per-col: 15;       /* 每行字數 */
       --worksheet-font: "DFKai-SB", "BiauKai", "標楷體", "TW-Kai", "KaiTi", serif;
     }
@@ -67,6 +63,10 @@
       color: #111;
       flex-shrink: 0;
       padding-top: 4px;
+    }
+
+    .worksheet-title-col.is-italic {
+      font-style: italic;
     }
 
     /* 內文直排網格容器 */
@@ -135,6 +135,22 @@
       flex-shrink: 0;
     }
 
+    /* 國字粗體與斜體（僅套用於國字，注音維持標準字重與直立） */
+    .hanzi-box.is-bold {
+      font-weight: 700;
+    }
+
+    .hanzi-box.is-italic {
+      font-style: italic;
+    }
+
+    /* 格式切換按鈕啟用狀態 */
+    .fmt-btn-active {
+      background-color: #6b4423 !important;
+      color: #ffffff !important;
+      border-color: #6b4423 !important;
+    }
+
     /* 右側：注音格 */
     .zhuyin-box {
       box-sizing: border-box;
@@ -148,6 +164,8 @@
       position: relative;
       flex-shrink: 0;
       font-family: var(--worksheet-font), "DFKai-SB", "BiauKai", "標楷體", "Noto Sans TC", sans-serif;
+      font-weight: 400;
+      font-style: normal;
     }
 
     /* 考題狀態：國字格與注音格「兩格皆畫實體框線」 */
@@ -221,7 +239,6 @@
       font-size: calc(var(--cell-size) * 0.64);
     }
     .char-cell.is-punct-small .hanzi-box {
-      /* 逗號、句號、頓號依臺灣直排習慣略微置中偏上 */
       padding-bottom: calc(var(--cell-size) * 0.1);
     }
 
@@ -286,39 +303,17 @@
           <p class="text-xs text-[#d1c7bd]">統一獨立雙格引擎・零跑版直排・支援純文字與括號破音字</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button id="btnPrint" class="px-3.5 py-2 rounded-lg bg-[#8c5a2b] hover:bg-[#734820] text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
           <span>🖨️</span> 一鍵列印 / 另存 PDF
         </button>
-
-        <!-- 匯出 Word 下拉選單 -->
-        <div class="relative" id="wordExportWrapper">
-          <button id="btnWordMenu" class="px-3.5 py-2 rounded-lg bg-[#2b5b8c] hover:bg-[#20466d] text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-            <span>📄</span> 匯出 Word <span class="text-[10px] opacity-80">▼</span>
-          </button>
-          <div id="wordDropdown" class="hidden absolute right-0 mt-2 w-72 bg-white text-[#231f20] rounded-xl shadow-xl border border-[#e5dfd5] overflow-hidden z-40">
-            <button id="btnExportDocx" class="w-full text-left px-4 py-3 hover:bg-[#f6f4ef] transition border-b border-[#efeae0] cursor-pointer">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-[#2b5b8c]">零跑版圖片 Word (.docx)</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#e8f1fa] text-[#2b5b8c] font-semibold">零跑版推薦</span>
-              </div>
-              <p class="text-xs text-[#6e645a] mt-1 leading-snug">100% 鎖定網頁版面、開啟無警告，上下可直接加學校考卷抬頭。</p>
-            </button>
-            <button id="btnExportDoc" class="w-full text-left px-4 py-3 hover:bg-[#f6f4ef] transition cursor-pointer">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-[#6b4423]">可編輯 Word 檔 (.docx)</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#f3efe8] text-[#6b4423] font-semibold">單一大表格</span>
-              </div>
-              <p class="text-xs text-[#6e645a] mt-1 leading-snug">原生單一網格表格（聲調右上標精準對齊），支援進 Word 改字調框線並自動分頁。</p>
-            </button>
-          </div>
-        </div>
-
+        <button id="btnExportDocx" class="px-3.5 py-2 rounded-lg bg-[#2b5b8c] hover:bg-[#20466d] text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
+          <span>📄</span> 匯出 Word (.docx)
+        </button>
         <button id="btnPng" class="px-3.5 py-2 rounded-lg bg-[#453a32] hover:bg-[#594b41] text-[#f6f4ef] text-sm font-medium transition shadow-sm flex items-center gap-1.5 cursor-pointer">
           <span>🖼️</span> 下載圖片 (.png)
         </button>
-
-        <!-- 右上角「?」使用說明按鈕 -->
+        <!-- 右上角圓形「?」使用說明按鈕 -->
         <button id="btnHelp" title="使用說明" aria-label="使用說明"
           class="w-9 h-9 rounded-full bg-[#453a32] hover:bg-[#8c5a2b] text-[#f6f4ef] border border-[#6e5f52] font-bold text-base flex items-center justify-center transition shadow-sm cursor-pointer ml-1">
           ?
@@ -345,23 +340,33 @@
         </div>
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label class="block text-xs font-semibold text-[#5c5248]">考卷字體</label>
+            <label class="block text-xs font-semibold text-[#5c5248]">考卷字體與全卷格式</label>
             <button id="btnImportFont" type="button" title="支援 ToneOZ 等 .ttf / .otf / .woff2 免費字型檔"
               class="text-[11px] font-medium text-[#2b5b8c] hover:text-[#1d4268] hover:underline cursor-pointer">
               + 匯入本機字型
             </button>
             <input id="inputLocalFont" type="file" accept=".ttf,.otf,.woff,.woff2" class="hidden" />
           </div>
-          <select id="selectFont"
-            class="w-full px-3 py-2 text-sm rounded-lg border border-[#d6cfc4] bg-white focus:outline-none focus:ring-2 focus:ring-[#8c5a2b]/40 focus:border-[#8c5a2b]">
-            <option value='"DFKai-SB", "BiauKai", "標楷體", "TW-Kai", "KaiTi", serif'>標楷體（國小標準）</option>
-            <option value='"Iansui", "DFKai-SB", "標楷體", serif'>芫荽體（免費商用硬筆楷體）</option>
-            <option value='"LXGW WenKai TC", "DFKai-SB", serif'>霞鶩文楷／手寫體（免費商用）</option>
-            <option value='"Zen Maru Gothic", "Microsoft JhengHei", sans-serif'>圓體字（Zen Maru Gothic）</option>
-            <option value='"Noto Serif TC", "PMingLiU", "新細明體", serif'>思源宋體（Noto Serif TC）</option>
-            <option value='"Noto Sans TC", "Microsoft JhengHei", sans-serif'>思源黑體（Noto Sans TC）</option>
-            <option value='"Klee One", "LXGW WenKai TC", serif'>粉圓／手寫風格（Klee One）</option>
-          </select>
+          <div class="flex items-center gap-1.5">
+            <select id="selectFont"
+              class="flex-1 min-w-0 px-2.5 py-2 text-sm rounded-lg border border-[#d6cfc4] bg-white focus:outline-none focus:ring-2 focus:ring-[#8c5a2b]/40 focus:border-[#8c5a2b]">
+              <option value='"DFKai-SB", "BiauKai", "標楷體", "TW-Kai", "KaiTi", serif'>標楷體（國小標準）</option>
+              <option value='"Iansui", "DFKai-SB", "標楷體", serif'>芫荽體（免費商用硬筆楷體）</option>
+              <option value='"LXGW WenKai TC", "DFKai-SB", serif'>霞鶩文楷／手寫體（免費商用）</option>
+              <option value='"Zen Maru Gothic", "Microsoft JhengHei", sans-serif'>圓體字（Zen Maru Gothic）</option>
+              <option value='"Noto Serif TC", "PMingLiU", "新細明體", serif'>思源宋體（Noto Serif TC）</option>
+              <option value='"Noto Sans TC", "Microsoft JhengHei", sans-serif'>思源黑體（Noto Sans TC）</option>
+              <option value='"Klee One", "LXGW WenKai TC", serif'>手寫風格（Klee One）</option>
+            </select>
+            <button id="btnGlobalBold" type="button" title="全卷國字粗體"
+              class="w-9 h-[38px] rounded-lg border border-[#d6cfc4] bg-white hover:bg-[#f3efe8] text-[#2c2520] font-bold text-sm transition cursor-pointer shrink-0">
+              B
+            </button>
+            <button id="btnGlobalItalic" type="button" title="全卷國字與標題斜體"
+              class="w-9 h-[38px] rounded-lg border border-[#d6cfc4] bg-white hover:bg-[#f3efe8] text-[#2c2520] italic font-serif text-sm transition cursor-pointer shrink-0">
+              I
+            </button>
+          </div>
         </div>
         <div class="flex flex-col justify-end gap-2 pb-0.5">
           <label class="inline-flex items-center gap-2 text-sm text-[#2c2520] cursor-pointer select-none">
@@ -386,7 +391,7 @@
               載入純國字範例
             </button>
             <button id="btnSampleMarked" class="px-2.5 py-1 text-xs font-medium rounded-md bg-[#f3efe8] hover:bg-[#e7dfd2] text-[#5c4028] transition cursor-pointer">
-              載入含括號標記範例
+              載入範例文章（含標記）
             </button>
           </div>
         </div>
@@ -405,10 +410,10 @@
         </div>
         <div>
           <div class="flex justify-between text-xs text-[#5c5248] mb-1">
-            <span>直排行距</span>
-            <span id="valColGap" class="font-mono font-semibold">22px</span>
+            <span>直排行距倍數</span>
+            <span id="valColGap" class="font-mono font-semibold">2.5 倍</span>
           </div>
-          <input id="rangeColGap" type="range" min="8" max="48" value="22" class="w-full accent-[#8c5a2b]" />
+          <input id="rangeColGap" type="range" min="1.5" max="4.0" step="0.1" value="2.5" class="w-full accent-[#8c5a2b]" />
         </div>
         <div>
           <div class="flex justify-between text-xs text-[#5c5248] mb-1">
@@ -420,30 +425,46 @@
       </div>
     </section>
 
-    <!-- 互動出題工具列 -->
+    <!-- 互動出題與局部格式工具列 -->
     <section class="no-print bg-[#fbf9f5] rounded-xl border border-[#e5dfd5] px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-[62px] z-20 shadow-sm">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <span class="text-xs font-semibold text-[#5c5248] mr-1">
           已選取 <strong id="selectedCount" class="text-[#8c5a2b] text-sm">0</strong> 字：
         </span>
-        <button data-mode="normal" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#d6cfc4] hover:bg-[#f3efe8] text-[#2c2520] transition cursor-pointer">
+        <button data-mode="normal" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#d6cfc4] hover:bg-[#f3efe8] text-[#2c2520] transition cursor-pointer">
           <kbd class="text-[10px] text-gray-400 mr-1">1</kbd>一般內文
         </button>
-        <button data-mode="test-hanzi" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#8c5a2b] hover:bg-[#734820] text-white transition cursor-pointer shadow-xs">
+        <button data-mode="test-hanzi" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#8c5a2b] hover:bg-[#734820] text-white transition cursor-pointer shadow-xs">
           <kbd class="text-[10px] text-[#e8d5c0] mr-1">2</kbd>考國字（空國字）
         </button>
-        <button data-mode="test-zhuyin" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#2b5b8c] hover:bg-[#20466d] text-white transition cursor-pointer shadow-xs">
+        <button data-mode="test-zhuyin" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#2b5b8c] hover:bg-[#20466d] text-white transition cursor-pointer shadow-xs">
           <kbd class="text-[10px] text-[#c7dcf0] mr-1">3</kbd>考注音（空注音）
         </button>
-        <button data-mode="test-both" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-[#4a443f] hover:bg-[#332f2b] text-white transition cursor-pointer shadow-xs">
+        <button data-mode="test-both" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#4a443f] hover:bg-[#332f2b] text-white transition cursor-pointer shadow-xs">
           <kbd class="text-[10px] text-gray-300 mr-1">4</kbd>皆考（雙空）
         </button>
+
+        <span class="h-5 w-px bg-[#dcd4c8] mx-0.5 hidden sm:inline-block"></span>
+
+        <button id="btnLocalBold" type="button" title="局部切換國字粗體（快捷鍵 B）"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-[#d6cfc4] hover:bg-[#f3efe8] text-[#2c2520] transition cursor-pointer">
+          B 粗體
+        </button>
+        <button id="btnLocalItalic" type="button" title="局部切換國字斜體（快捷鍵 I）"
+          class="px-2.5 py-1.5 rounded-lg text-xs italic font-serif bg-white border border-[#d6cfc4] hover:bg-[#f3efe8] text-[#2c2520] transition cursor-pointer">
+          I 斜體
+        </button>
+        <button id="btnLocalProper" type="button" title="局部切換左側私名號直線（快捷鍵 5）"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#d6cfc4] hover:bg-[#f3efe8] text-[#2c2520] transition cursor-pointer">
+          <kbd class="text-[10px] opacity-60 mr-1">5</kbd>｜私名號
+        </button>
+
         <button id="btnClearSelection" class="px-2.5 py-1.5 rounded-lg text-xs text-[#6e645a] hover:bg-[#ebe5db] transition cursor-pointer">
           取消選取
         </button>
       </div>
       <div class="text-xs text-[#6e645a]">
-        💡 <strong>點擊 / 拖曳</strong>選取文字出題，<strong>雙擊</strong>任一字格可修改國字或破音字注音
+        💡 <strong>點擊 / 拖曳</strong>選取文字，<strong>雙擊</strong>任一字格可修改國字或破音字注音
       </div>
     </section>
 
@@ -457,7 +478,7 @@
 
   </main>
 
-  <!-- 雙擊編輯單字 Modal -->
+  <!-- 雙擊編輯單字 Modal（預設隱藏） -->
   <div id="editModal" class="no-print fixed inset-0 bg-black/40 backdrop-blur-[1px] hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-[#e5dfd5] w-full max-w-sm p-5 space-y-4">
       <div class="flex items-center justify-between">
@@ -492,7 +513,7 @@
     </div>
   </div>
 
-  <!-- 使用說明 Modal -->
+  <!-- 使用說明 Modal（預設隱藏） -->
   <div id="helpModal" class="no-print fixed inset-0 bg-black/45 backdrop-blur-[2px] hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-[#e5dfd5] w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 bg-[#fbf9f5] border-b border-[#e5dfd5] flex items-center justify-between">
@@ -503,75 +524,70 @@
         <button id="btnCloseHelp" class="w-8 h-8 rounded-full hover:bg-[#ebe5db] text-[#6e645a] hover:text-[#2c2520] text-xl leading-none flex items-center justify-center transition cursor-pointer">&times;</button>
       </div>
       <div class="p-6 overflow-y-auto space-y-5 text-sm text-[#3a332d] leading-relaxed">
-        <!-- 1. 快速開始與輸入語法 -->
+        <!-- 1. 文章輸入語法 -->
         <div class="space-y-1.5">
           <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
             <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">1</span>
-            快速開始與輸入語法
+            文章輸入語法與破音字優先
           </h4>
           <ul class="list-disc pl-6 space-y-1 text-[#4a423b]">
-            <li><strong>純國字自動補注音</strong>：直接貼上課文純文字，系統會自動套用臺灣標準注音。</li>
-            <li><strong>破音字手動指定</strong>：在國字後方加上括號注音（支援全形／半形），例如 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">好(ㄏㄠˋ)奇</code> 或 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">故[ㄍㄨˋ]事[˙ㄕ]</code>，系統會<strong>優先採用括號內的注音</strong>。</li>
-            <li><strong>快速標記出題</strong>：輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(ㄊㄨㄥˊ ㄏㄨㄚˋ ㄕㄨ)</code> 會直接轉為「考國字」空格；輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(白)</code> 會直接轉為「考注音」空格。</li>
+            <li><strong>純國字自動轉注音</strong>：直接貼上課文純文字，系統自動套用臺灣標準注音與常見詞彙破音字。</li>
+            <li><strong>手動括號覆蓋</strong>：在國字後加上括號注音（支援全形／半形），如 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">好(ㄏㄠˋ)奇</code> 或 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">故[ㄍㄨˋ]事[˙ㄕ]</code>，系統優先採用括號內的注音。</li>
+            <li><strong>快速標記出題</strong>：輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(ㄊㄨㄥˊ ㄏㄨㄚˋ ㄕㄨ)</code> 自動轉為「考國字」空格；輸入 <code class="bg-[#f3efe8] px-1.5 py-0.5 rounded text-[#8c5a2b]">(白)</code> 自動轉為「考注音」空格。</li>
           </ul>
         </div>
 
-        <!-- 2. 選取出題與快速鍵 -->
+        <!-- 2. 拖曳框選出題與快捷鍵 -->
         <div class="space-y-1.5">
           <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
             <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">2</span>
-            選取出題與鍵盤快速鍵
+            拖曳框選出題與鍵盤快捷鍵
           </h4>
-          <p class="text-[#4a423b]">在下方考卷預覽區<strong>點擊或滑鼠拖曳框選</strong>文字（支援 Shift 連選、Ctrl/Cmd 多選），即可點擊工具列按鈕或按鍵盤數字鍵切換：</p>
+          <p class="text-[#4a423b]">在考卷預覽區<strong>點擊或滑鼠拖曳框選</strong>文字（支援 Shift 連選、Ctrl/Cmd 多選），即可用工具列或鍵盤快速鍵切換：</p>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
             <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#8c5a2b]">1</kbd> 一般內文</div>
             <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#8c5a2b]">2</kbd> 考國字（空國字）</div>
             <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#2b5b8c]">3</kbd> 考注音（空注音）</div>
             <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#4a443f]">4</kbd> 雙格皆空</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#6b4423]">B</kbd> 局部粗體</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#6b4423]">I</kbd> 局部斜體</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-[#6b4423]">5</kbd> ｜切換私名號</div>
+            <div class="p-2 rounded-lg bg-[#fbf9f5] border border-[#e5dfd5] text-xs"><kbd class="font-bold text-gray-500">Esc</kbd> 取消選取</div>
           </div>
-          <p class="text-xs text-[#6e645a]">※ 設為考題的字元會自動繪製國字＋注音雙格框線，相鄰考題會自動合併為 1px 單線，絕不跑版。</p>
+          <p class="text-xs text-[#6e645a]">※ 考題會自動繪製國字＋注音雙格框線，相鄰考題交界線自動合併為 1px 單線。</p>
         </div>
 
-        <!-- 3. 破音字即時微調 -->
+        <!-- 3. 雙擊修破音字與全卷／局部格式 -->
         <div class="space-y-1.5">
           <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
             <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">3</span>
-            破音字即時微調
-          </h4>
-          <p class="text-[#4a423b]">若發現自動注音有破音字誤差，直接<strong>雙擊（Double-click）</strong>預覽區該字元，即可在彈出視窗中現場修改國字、注音與出題狀態，不需回頭重找原文。</p>
-        </div>
-
-        <!-- 4. 版面與教師開關 -->
-        <div class="space-y-1.5">
-          <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
-            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">4</span>
-            版面與教師實用開關
+            雙擊微調、字型與教師開關
           </h4>
           <ul class="list-disc pl-6 space-y-1 text-[#4a423b]">
-            <li><strong>一般內文顯示注音</strong>：勾選適合低年級閱讀；取消勾選適合中高年級（僅保留考題注音）。</li>
-            <li><strong>顯示紅字解答卷</strong>：一鍵切換顯示紅字標準答案，方便同時印出學生卷與批改用解答卷。</li>
-            <li><strong>專有名詞私名號</strong>：輸入人名或地名（以逗號分隔），系統會自動在直排文字左側加上標準私名號底線。</li>
+            <li><strong>雙擊修改破音字</strong>：直接雙擊預覽區任一字元，即可現場修改國字、注音與出題模式。</li>
+            <li><strong>全卷與局部格式</strong>：字型選單旁的 <strong>B／I</strong> 控制全卷國字粗斜體；選字工具列的 <strong>B／I／5</strong> 可針對特定字詞獨立覆寫（注音始終維持標準字重與直立）。</li>
+            <li><strong>本機字型與教師開關</strong>：可匯入 ToneOZ 等 <code class="bg-[#f3efe8] px-1 rounded">.ttf/.otf/.woff2</code> 字型，並一鍵切換「一般內文顯示注音」與「顯示紅字解答卷」。</li>
           </ul>
         </div>
 
-        <!-- 5. 匯出方式比較 -->
+        <!-- 4. 三種匯出方式 -->
         <div class="space-y-1.5">
           <h4 class="font-bold text-[#6b4423] flex items-center gap-2">
-            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">5</span>
-            匯出方式比較與建議
+            <span class="px-2 py-0.5 text-xs rounded-md bg-[#f3efe8] text-[#8c5a2b]">4</span>
+            三種匯出方式說明
           </h4>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
-              <div class="font-bold text-[#2b5b8c] mb-1">📄 零跑版圖片 Word（.docx）</div>
-              <p class="text-[#5c5248]">100% 鎖定網頁版面，適合直接印出或在上下加上學校考卷抬頭與班級姓名欄。</p>
+              <div class="font-bold text-[#8c5a2b] mb-1">🖨️ 一鍵列印 / 另存 PDF</div>
+              <p class="text-[#5c5248]">自動隱藏操作介面，直接輸出最清晰的向量 A4 考卷或存成 PDF。</p>
             </div>
             <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
-              <div class="font-bold text-[#6b4423] mb-1">📝 單一大表格可編輯 Word（.docx）</div>
-              <p class="text-[#5c5248]">原生 Word 單一網格表格，支援進 Word 直接改字、調字體與框線，並自動依 A4 寬度分頁。</p>
+              <div class="font-bold text-[#2b5b8c] mb-1">📄 匯出 Word (.docx)</div>
+              <p class="text-[#5c5248]">原生單一大表格（四欄式聲調右上標精準對齊），進 Word 可直接改字、調框線並自動分頁。</p>
             </div>
             <div class="p-3 rounded-xl bg-[#fbf9f5] border border-[#e5dfd5]">
-              <div class="font-bold text-[#4a443f] mb-1">🖼️ 下載 PNG 圖片</div>
-              <p class="text-[#5c5248]">高解析度圖片檔，方便直接拖曳貼進既有的 Word、簡報或線上學習單。</p>
+              <div class="font-bold text-[#4a443f] mb-1">🖼️ 下載圖片 (.png)</div>
+              <p class="text-[#5c5248]">Canvas 2D 直接繪製 2 倍高解析度圖片，直排、聲調與框線零跑版。</p>
             </div>
           </div>
         </div>
@@ -627,7 +643,11 @@
       '什麼': ['ㄕㄣˊ', '˙ㄇㄜ'],
       '怎麼': ['ㄗㄣˇ', '˙ㄇㄜ'],
       '太陽': ['ㄊㄞˋ', 'ㄧㄤˊ'],
-      '高興': ['ㄍㄠ', 'ㄒㄧㄥˋ']
+      '高興': ['ㄍㄠ', 'ㄒㄧㄥˋ'],
+      '好奇': ['ㄏㄠˋ', 'ㄑㄧˊ'],
+      '長大': ['ㄓㄤˇ', 'ㄉㄚˋ'],
+      '快樂': ['ㄎㄨㄞˋ', 'ㄌㄜˋ'],
+      '音樂': ['ㄧㄣ', 'ㄩㄝˋ']
     };
 
     const TW_CHAR_OVERRIDES = {
@@ -673,17 +693,13 @@
 
     const TONE_MARKS = { 1: '', 2: 'ˊ', 3: 'ˇ', 4: 'ˋ', 5: '˙', 0: '˙' };
 
-    /**
-     * 將單一漢語拼音（帶數字聲調，如 zhuang4, lv3, de0）轉換為臺灣注音
-     */
     function pinyinToZhuyin(pyWithNum) {
       if (!pyWithNum) return '';
-      let raw = pyWithNum.trim().toLowerCase();
-      let toneMatch = raw.match(/[0-5]$/);
-      let toneNum = toneMatch ? parseInt(toneMatch[0], 10) : 1;
-      let base = raw.replace(/[0-5]$/, '').replace('u:', 'v').replace('ü', 'v');
+      const raw = pyWithNum.trim().toLowerCase();
+      const toneMatch = raw.match(/[0-5]$/);
+      const toneNum = toneMatch ? parseInt(toneMatch[0], 10) : 1;
+      const base = raw.replace(/[0-5]$/, '').replace('u:', 'v').replace('ü', 'v');
 
-      // 獨立韻母與整體認讀音節
       const standalone = {
         zhi: 'ㄓ', chi: 'ㄔ', shi: 'ㄕ', ri: 'ㄖ', zi: 'ㄗ', ci: 'ㄘ', si: 'ㄙ',
         yi: 'ㄧ', wu: 'ㄨ', yu: 'ㄩ',
@@ -697,7 +713,6 @@
       if (standalone[base]) {
         zhuyinBody = standalone[base];
       } else {
-        // 拆解聲母與韻母
         let initial = '';
         let rest = base;
         for (const key of ['zh', 'ch', 'sh']) {
@@ -711,31 +726,22 @@
           initial = INITIAL_MAP[rest[0]];
           rest = rest.slice(1);
         }
-
-        // j, q, x 後接 u 實際為 ü (v)
         if (['ㄐ', 'ㄑ', 'ㄒ'].includes(initial) && rest.startsWith('u')) {
           rest = 'v' + rest.slice(1);
         }
-
-        // b, p, m, f 後接 o 在臺灣注音為 ㄛ（符合 FINAL_MAP）
-        let finalPart = FINAL_MAP[rest] || '';
+        const finalPart = FINAL_MAP[rest] || '';
         zhuyinBody = initial + finalPart;
       }
 
       if (!zhuyinBody) return '';
       const toneMark = TONE_MARKS[toneNum] || '';
-      if (toneMark === '˙') return '˙' + zhuyinBody;
-      return zhuyinBody + toneMark;
+      return toneMark === '˙' ? '˙' + zhuyinBody : zhuyinBody + toneMark;
     }
 
-    /**
-     * 取得一段純國字陣列的預設臺灣注音
-     */
     function autoZhuyinForText(plainText) {
       const chars = Array.from(plainText);
       const result = new Array(chars.length).fill('');
 
-      // 1. 使用 pinyin-pro 取得基礎拼音
       try {
         if (window.pinyinPro && typeof window.pinyinPro.pinyin === 'function') {
           const pyArr = window.pinyinPro.pinyin(plainText, { toneType: 'num', type: 'array' });
@@ -749,14 +755,10 @@
         console.warn('pinyin-pro 轉換警告：', err);
       }
 
-      // 2. 套用臺灣單字標準讀音覆寫
       for (let i = 0; i < chars.length; i++) {
-        if (TW_CHAR_OVERRIDES[chars[i]]) {
-          result[i] = TW_CHAR_OVERRIDES[chars[i]];
-        }
+        if (TW_CHAR_OVERRIDES[chars[i]]) result[i] = TW_CHAR_OVERRIDES[chars[i]];
       }
 
-      // 3. 套用臺灣詞彙標準讀音覆寫（優先度高於單字）
       for (const [word, zhuyinList] of Object.entries(TW_WORD_OVERRIDES)) {
         let startIdx = 0;
         while ((startIdx = plainText.indexOf(word, startIdx)) !== -1) {
@@ -790,6 +792,20 @@
       return /[，。、？！「」『』：；…—（）《》〈〉,.?!:;]/.test(ch);
     }
 
+    function parseZhuyinParts(zhuyinStr) {
+      if (!zhuyinStr) return { hasNeutral: false, symbols: [], tone: '' };
+      let str = zhuyinStr.trim();
+      const hasNeutral = str.includes('˙');
+      str = str.replace(/˙/g, '');
+      let tone = '';
+      const toneMatch = str.match(/[ˊˇˋ]/);
+      if (toneMatch) {
+        tone = toneMatch[0];
+        str = str.replace(/[ˊˇˋ]/g, '');
+      }
+      return { hasNeutral, symbols: Array.from(str), tone };
+    }
+
     /**
      * =========================================================================
      * 2. 雙模式文章解析引擎（支援純國字、國字[注音]、(純注音)、(純國字)）
@@ -797,16 +813,13 @@
      */
     function parseArticleToCells(rawText) {
       const tokens = [];
-      // 匹配：1) 換行 2) 國字後緊接括號注音 3) 獨立括號（純注音或純國字） 4) 單一字元
       const regex = /(\r?\n)|([\u4e00-\u9fff\u3400-\u4dbf])[\(\（\[\【]([\u3105-\u3129ˊˇˋ˙\s]+)[\)\）\]\】]|[\(\（\[\【]([^\)\）\]\】]+)[\)\）\]\】]|(.)/g;
 
       let match;
       while ((match = regex.exec(rawText)) !== null) {
         if (match[1]) {
-          // 換行
           tokens.push({ type: 'break' });
         } else if (match[2] && match[3]) {
-          // 國字 + 手動括號注音（優先覆蓋）
           tokens.push({
             type: 'char',
             hanzi: match[2],
@@ -817,7 +830,6 @@
         } else if (match[4]) {
           const inner = match[4].trim();
           if (isZhuyinString(inner)) {
-            // 獨立純注音括號，例如 (ㄊㄨㄥˊ ㄏㄨㄚˋ ㄕㄨ) ➔ 拆成數格「考國字」
             const parts = inner.split(/\s+/).filter(Boolean);
             for (const zy of parts) {
               tokens.push({
@@ -829,7 +841,6 @@
               });
             }
           } else {
-            // 獨立純國字括號，例如 (白) 或 （樹） ➔ 自動查注音並設為「考注音」
             for (const ch of Array.from(inner)) {
               if (ch.trim() === '') continue;
               tokens.push({
@@ -843,7 +854,7 @@
           }
         } else if (match[5]) {
           const ch = match[5];
-          if (ch === ' ' || ch === '\t') continue; // 忽略多餘空白
+          if (ch === ' ' || ch === '\t') continue;
           tokens.push({
             type: 'char',
             hanzi: ch,
@@ -854,7 +865,6 @@
         }
       }
 
-      // 將所有字元組回純文字以進行上下文詞彙自動注音
       const plainChars = tokens.map(t => (t.type === 'char' && t.hanzi ? t.hanzi : ' ')).join('');
       const autoZhuyins = autoZhuyinForText(plainChars);
 
@@ -873,7 +883,10 @@
             type: 'char',
             hanzi: t.hanzi,
             zhuyin: finalZhuyin,
-            mode: t.mode
+            mode: t.mode,
+            bold: null,       // null = 跟隨全卷設定，true/false = 局部覆寫
+            italic: null,     // null = 跟隨全卷設定，true/false = 局部覆寫
+            properNoun: null  // null = 跟隨批次設定，true/false = 局部覆寫
           });
         }
       }
@@ -891,13 +904,20 @@
       lastClickedId: null,
       isDragging: false,
       dragStartId: null,
-      editingId: null
+      editingId: null,
+      globalBold: false,
+      globalItalic: false
     };
 
     const els = {
       inputTitle: document.getElementById('inputTitle'),
       inputProperNouns: document.getElementById('inputProperNouns'),
       selectFont: document.getElementById('selectFont'),
+      btnGlobalBold: document.getElementById('btnGlobalBold'),
+      btnGlobalItalic: document.getElementById('btnGlobalItalic'),
+      btnLocalBold: document.getElementById('btnLocalBold'),
+      btnLocalItalic: document.getElementById('btnLocalItalic'),
+      btnLocalProper: document.getElementById('btnLocalProper'),
       chkShowNormalZhuyin: document.getElementById('chkShowNormalZhuyin'),
       chkShowAnswers: document.getElementById('chkShowAnswers'),
       inputText: document.getElementById('inputText'),
@@ -915,6 +935,7 @@
       modalHanzi: document.getElementById('modalHanzi'),
       modalZhuyin: document.getElementById('modalZhuyin'),
       modalMode: document.getElementById('modalMode'),
+      helpModal: document.getElementById('helpModal'),
       toast: document.getElementById('toast')
     };
 
@@ -928,9 +949,9 @@
     }
 
     /**
-     * 計算專有名詞私名號（回傳需要畫左側底線的 cell.id 集合）
+     * 計算批次輸入的專有名詞私名號 ID 集合
      */
-    function getProperNounIdSet() {
+    function getBatchProperNounIdSet() {
       const idSet = new Set();
       const rawNouns = els.inputProperNouns.value
         .split(/[,，、]/)
@@ -953,29 +974,41 @@
       return idSet;
     }
 
-    /**
-     * 產生精準臺灣注音 DOM 結構（輕聲置頂、二三四聲靠右）
-     */
+    function getEffectiveBold(cell) {
+      return cell.bold !== null ? cell.bold : state.globalBold;
+    }
+
+    function getEffectiveItalic(cell) {
+      return cell.italic !== null ? cell.italic : state.globalItalic;
+    }
+
+    function getEffectiveProperNoun(cell, batchSet) {
+      return cell.properNoun !== null ? cell.properNoun : batchSet.has(cell.id);
+    }
+
+    function getColGapPx() {
+      const cellSize = Number(els.rangeCellSize.value) || 46;
+      const mult = Number(els.rangeColGap.value) || 2.5;
+      // 以格框寬度換算清爽的直排行距（2.5 倍約 24px）
+      return Math.max(8, Math.round((mult - 1.5) * cellSize * 0.52));
+    }
+
+    function syncCssVariables() {
+      const cellSize = Number(els.rangeCellSize.value) || 46;
+      const colGapPx = getColGapPx();
+      const charsPerCol = Number(els.rangeCharsPerCol.value) || 15;
+      document.documentElement.style.setProperty('--cell-size', `${cellSize}px`);
+      document.documentElement.style.setProperty('--zhuyin-width', `${Math.round(cellSize * 0.44)}px`);
+      document.documentElement.style.setProperty('--col-gap', `${colGapPx}px`);
+      document.documentElement.style.setProperty('--chars-per-col', charsPerCol);
+    }
+
     function buildZhuyinHTML(zhuyinStr) {
-      if (!zhuyinStr) return '';
-      let str = zhuyinStr.trim();
-      const hasNeutral = str.includes('˙');
-      str = str.replace(/˙/g, '');
-
-      let tone = '';
-      const toneMatch = str.match(/[ˊˇˋ]/);
-      if (toneMatch) {
-        tone = toneMatch[0];
-        str = str.replace(/[ˊˇˋ]/g, '');
-      }
-
-      const symbols = Array.from(str);
+      const { hasNeutral, symbols, tone } = parseZhuyinParts(zhuyinStr);
       if (symbols.length === 0 && !hasNeutral) return '';
 
       let html = '<div class="zy-inner">';
-      if (hasNeutral) {
-        html += '<span class="zy-neutral">˙</span>';
-      }
+      if (hasNeutral) html += '<span class="zy-neutral">˙</span>';
       symbols.forEach((sym, idx) => {
         const isLast = idx === symbols.length - 1;
         if (isLast && tone) {
@@ -988,18 +1021,37 @@
       return html;
     }
 
-    /**
-     * 渲染整個直排考卷預覽區
-     */
+    function updateFormatButtonsState() {
+      els.btnGlobalBold.classList.toggle('fmt-btn-active', state.globalBold);
+      els.btnGlobalItalic.classList.toggle('fmt-btn-active', state.globalItalic);
+
+      const selectedCells = state.cells.filter(c => c.type === 'char' && state.selectedIds.has(c.id));
+      if (selectedCells.length === 0) {
+        els.btnLocalBold.classList.remove('fmt-btn-active');
+        els.btnLocalItalic.classList.remove('fmt-btn-active');
+        els.btnLocalProper.classList.remove('fmt-btn-active');
+        return;
+      }
+
+      const batchSet = getBatchProperNounIdSet();
+      const allBold = selectedCells.every(c => getEffectiveBold(c));
+      const allItalic = selectedCells.every(c => getEffectiveItalic(c));
+      const allProper = selectedCells.every(c => getEffectiveProperNoun(c, batchSet));
+
+      els.btnLocalBold.classList.toggle('fmt-btn-active', allBold);
+      els.btnLocalItalic.classList.toggle('fmt-btn-active', allItalic);
+      els.btnLocalProper.classList.toggle('fmt-btn-active', allProper);
+    }
+
     function renderWorksheet() {
       els.worksheetTitle.textContent = els.inputTitle.value.trim();
       els.worksheetTitle.style.display = els.inputTitle.value.trim() ? 'block' : 'none';
+      els.worksheetTitle.classList.toggle('is-italic', state.globalItalic);
 
-      // 套用全域顯示開關
       els.paperContainer.classList.toggle('hide-normal-zhuyin', !els.chkShowNormalZhuyin.checked);
       els.paperContainer.classList.toggle('show-answers', els.chkShowAnswers.checked);
 
-      const properNounIds = getProperNounIdSet();
+      const batchProperSet = getBatchProperNounIdSet();
       const fragment = document.createDocumentFragment();
 
       state.cells.forEach((cell) => {
@@ -1014,6 +1066,9 @@
         const hideHanzi = cell.mode === 'test-hanzi' || cell.mode === 'test-both';
         const hideZhuyin = cell.mode === 'test-zhuyin' || cell.mode === 'test-both';
         const isPunct = cell.hanzi && isPunctuation(cell.hanzi);
+        const isBold = getEffectiveBold(cell);
+        const isItalic = getEffectiveItalic(cell);
+        const hasProper = getEffectiveProperNoun(cell, batchProperSet);
 
         const cellEl = document.createElement('div');
         cellEl.className = 'char-cell';
@@ -1021,22 +1076,23 @@
 
         if (isBoxed) cellEl.classList.add('is-boxed');
         if (state.selectedIds.has(cell.id)) cellEl.classList.add('is-selected');
-        if (properNounIds.has(cell.id)) cellEl.classList.add('has-proper-noun');
+        if (hasProper) cellEl.classList.add('has-proper-noun');
         if (isPunct) {
           cellEl.classList.add('is-punct');
           if (SMALL_PUNCT_SET.has(cell.hanzi)) cellEl.classList.add('is-punct-small');
         }
 
-        // 國字格
         const hanziBox = document.createElement('div');
         hanziBox.className = 'hanzi-box';
+        if (isBold) hanziBox.classList.add('is-bold');
+        if (isItalic) hanziBox.classList.add('is-italic');
+
         const displayHanzi = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi;
         const hanziSpan = document.createElement('span');
         hanziSpan.textContent = displayHanzi;
         if (hideHanzi) hanziSpan.classList.add('is-hidden-content');
         hanziBox.appendChild(hanziSpan);
 
-        // 注音格
         const zhuyinBox = document.createElement('div');
         zhuyinBox.className = 'zhuyin-box';
         if (!isPunct && cell.zhuyin) {
@@ -1054,6 +1110,7 @@
       els.essayGrid.innerHTML = '';
       els.essayGrid.appendChild(fragment);
       updateSelectedCount();
+      updateFormatButtonsState();
     }
 
     function updateSelectedCount() {
@@ -1067,15 +1124,14 @@
         node.classList.toggle('is-selected', state.selectedIds.has(id));
       });
       updateSelectedCount();
+      updateFormatButtonsState();
     }
 
     function selectRange(idA, idB) {
       const min = Math.min(idA, idB);
       const max = Math.max(idA, idB);
       state.selectedIds.clear();
-      for (let i = min; i <= max; i++) {
-        state.selectedIds.add(i);
-      }
+      for (let i = min; i <= max; i++) state.selectedIds.add(i);
       refreshSelectionClasses();
     }
 
@@ -1085,19 +1141,35 @@
         return;
       }
       state.cells.forEach(c => {
-        if (c.type === 'char' && state.selectedIds.has(c.id)) {
-          c.mode = mode;
-        }
+        if (c.type === 'char' && state.selectedIds.has(c.id)) c.mode = mode;
+      });
+      renderWorksheet();
+    }
+
+    function toggleLocalFormat(prop) {
+      const selectedCells = state.cells.filter(c => c.type === 'char' && state.selectedIds.has(c.id));
+      if (selectedCells.length === 0) {
+        showToast('請先在下方考卷區點擊或拖曳選取文字');
+        return;
+      }
+      const batchSet = getBatchProperNounIdSet();
+      const allActive = selectedCells.every(c => {
+        if (prop === 'bold') return getEffectiveBold(c);
+        if (prop === 'italic') return getEffectiveItalic(c);
+        return getEffectiveProperNoun(c, batchSet);
+      });
+      const nextVal = !allActive;
+      selectedCells.forEach(c => {
+        c[prop] = nextVal;
       });
       renderWorksheet();
     }
 
     /**
      * =========================================================================
-     * 4. 事件監聽：滑鼠選取、拖曳框選、雙擊編輯、快捷鍵、匯出
+     * 4. 互動事件監聽（選取、拖曳、雙擊、快捷鍵、字型匯入、說明視窗）
      * =========================================================================
      */
-    // 滑鼠按下開始選取 / 拖曳
     els.essayGrid.addEventListener('mousedown', (e) => {
       const cellEl = e.target.closest('.char-cell');
       if (!cellEl) return;
@@ -1120,20 +1192,18 @@
       }
     });
 
-    // 滑鼠拖曳經過其他字格
     els.essayGrid.addEventListener('mouseover', (e) => {
       if (!state.isDragging || state.dragStartId === null) return;
       const cellEl = e.target.closest('.char-cell');
       if (!cellEl) return;
-      const id = Number(cellEl.dataset.id);
-      selectRange(state.dragStartId, id);
+      selectRange(state.dragStartId, Number(cellEl.dataset.id));
     });
 
     window.addEventListener('mouseup', () => {
       state.isDragging = false;
     });
 
-    // 雙擊開啟單字編輯視窗
+    // 雙擊編輯單字
     els.essayGrid.addEventListener('dblclick', (e) => {
       const cellEl = e.target.closest('.char-cell');
       if (!cellEl) return;
@@ -1158,6 +1228,9 @@
 
     document.getElementById('btnCloseModal').addEventListener('click', closeEditModal);
     document.getElementById('btnCancelModal').addEventListener('click', closeEditModal);
+    els.editModal.addEventListener('click', (e) => {
+      if (e.target === els.editModal) closeEditModal();
+    });
     document.getElementById('btnSaveModal').addEventListener('click', () => {
       const cell = state.cells.find(c => c.type === 'char' && c.id === state.editingId);
       if (cell) {
@@ -1170,19 +1243,32 @@
       closeEditModal();
     });
 
-    // 模式按鈕與鍵盤快捷鍵
+    // 工具列按鈕
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => applyModeToSelection(btn.dataset.mode));
     });
-
+    els.btnLocalBold.addEventListener('click', () => toggleLocalFormat('bold'));
+    els.btnLocalItalic.addEventListener('click', () => toggleLocalFormat('italic'));
+    els.btnLocalProper.addEventListener('click', () => toggleLocalFormat('properNoun'));
     document.getElementById('btnClearSelection').addEventListener('click', () => {
       state.selectedIds.clear();
       refreshSelectionClasses();
     });
 
+    // 全卷粗體／斜體切換
+    els.btnGlobalBold.addEventListener('click', () => {
+      state.globalBold = !state.globalBold;
+      renderWorksheet();
+    });
+    els.btnGlobalItalic.addEventListener('click', () => {
+      state.globalItalic = !state.globalItalic;
+      renderWorksheet();
+    });
+
+    // 鍵盤快捷鍵
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!document.getElementById('helpModal').classList.contains('hidden')) {
+        if (!els.helpModal.classList.contains('hidden')) {
           closeHelpModal();
           return;
         }
@@ -1194,22 +1280,41 @@
         refreshSelectionClasses();
         return;
       }
-      // 在輸入框或 Modal 中不觸發快捷鍵
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-      if (e.key === '1') applyModeToSelection('normal');
-      else if (e.key === '2') applyModeToSelection('test-hanzi');
-      else if (e.key === '3') applyModeToSelection('test-zhuyin');
-      else if (e.key === '4') applyModeToSelection('test-both');
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const k = e.key.toLowerCase();
+      if (k === '1') applyModeToSelection('normal');
+      else if (k === '2') applyModeToSelection('test-hanzi');
+      else if (k === '3') applyModeToSelection('test-zhuyin');
+      else if (k === '4') applyModeToSelection('test-both');
+      else if (k === '5') toggleLocalFormat('properNoun');
+      else if (k === 'b') toggleLocalFormat('bold');
+      else if (k === 'i') toggleLocalFormat('italic');
     });
 
-    // 文章輸入即時解析
+    // 使用說明視窗
+    function openHelpModal() {
+      els.helpModal.classList.remove('hidden');
+      els.helpModal.classList.add('flex');
+    }
+    function closeHelpModal() {
+      els.helpModal.classList.add('hidden');
+      els.helpModal.classList.remove('flex');
+    }
+    document.getElementById('btnHelp').addEventListener('click', openHelpModal);
+    document.getElementById('btnCloseHelp').addEventListener('click', closeHelpModal);
+    document.getElementById('btnCloseHelpFooter').addEventListener('click', closeHelpModal);
+    els.helpModal.addEventListener('click', (e) => {
+      if (e.target === els.helpModal) closeHelpModal();
+    });
+
+    // 輸入與設定即時連動
     els.inputText.addEventListener('input', () => {
       state.selectedIds.clear();
       state.cells = parseArticleToCells(els.inputText.value);
       renderWorksheet();
     });
-
-    // 標題、專有名詞、開關、字體、滑桿連動
     els.inputTitle.addEventListener('input', renderWorksheet);
     els.inputProperNouns.addEventListener('input', renderWorksheet);
     els.chkShowNormalZhuyin.addEventListener('change', renderWorksheet);
@@ -1219,7 +1324,7 @@
       document.documentElement.style.setProperty('--worksheet-font', els.selectFont.value);
     });
 
-    // 匯入本機字型（支援 ToneOZ 等 .ttf / .otf / .woff2 字型檔）
+    // 匯入本機字型
     const btnImportFont = document.getElementById('btnImportFont');
     const inputLocalFont = document.getElementById('inputLocalFont');
     btnImportFont.addEventListener('click', () => inputLocalFont.click());
@@ -1252,25 +1357,19 @@
     });
 
     els.rangeCellSize.addEventListener('input', () => {
-      const val = Number(els.rangeCellSize.value);
-      els.valCellSize.textContent = `${val}px`;
-      document.documentElement.style.setProperty('--cell-size', `${val}px`);
-      document.documentElement.style.setProperty('--zhuyin-width', `${Math.round(val * 0.44)}px`);
+      els.valCellSize.textContent = `${els.rangeCellSize.value}px`;
+      syncCssVariables();
     });
-
     els.rangeColGap.addEventListener('input', () => {
-      const val = els.rangeColGap.value;
-      els.valColGap.textContent = `${val}px`;
-      document.documentElement.style.setProperty('--col-gap', `${val}px`);
+      els.valColGap.textContent = `${Number(els.rangeColGap.value).toFixed(1)} 倍`;
+      syncCssVariables();
     });
-
     els.rangeCharsPerCol.addEventListener('input', () => {
-      const val = els.rangeCharsPerCol.value;
-      els.valCharsPerCol.textContent = `${val} 字`;
-      document.documentElement.style.setProperty('--chars-per-col', val);
+      els.valCharsPerCol.textContent = `${els.rangeCharsPerCol.value} 字`;
+      syncCssVariables();
     });
 
-    // 範例載入按鈕
+    // 範例文章
     const SAMPLE_PLAIN = `今天老師說了一個有趣的童話故事。故事裡，小白兔在樹下吃西瓜，突然看見一隻大老虎出現。天空下起大雨，牠們趕緊穿好雨衣躲雨。最後，老師提出一個問題，你想出答案了嗎？`;
     const SAMPLE_MARKED = `今[ㄐㄧㄣ]天[ㄊㄧㄢ]老[ㄌㄠˇ]師[ㄕ]說[ㄕㄨㄛ]了[˙ㄌㄜ]一[ㄧ]個[˙ㄍㄜ]有[ㄧㄡˇ]趣[ㄑㄩˋ]的[˙ㄉㄜ]（ㄊㄨㄥˊ ㄏㄨㄚˋ ㄕㄨ）故[ㄍㄨˋ]事[˙ㄕ]。故[ㄍㄨˋ]事[˙ㄕ]裡[ㄌㄧˇ]，小[ㄒㄧㄠˇ]（白）兔[ㄊㄨˋ]在[ㄗㄞˋ]（樹）下[ㄒㄧㄚˋ]吃[ㄔ]（ㄒㄧ ㄍㄨㄚ），突[ㄊㄨˊ]然[ㄖㄢˊ]看[ㄎㄢˋ]見[ㄐㄧㄢˋ]一[ㄧ]隻[ㄓ]大[ㄉㄚˋ]（ㄌㄠˇ ㄏㄨˇ）出[ㄔㄨ]現[ㄒㄧㄢˋ]。天[ㄊㄧㄢ]空[ㄎㄨㄥ]下[ㄒㄧㄚˋ]起[ㄑㄧˇ]大[ㄉㄚˋ]雨[ㄩˇ]，牠[ㄊㄚ]們[˙ㄇㄣ]趕[ㄍㄢˇ]緊[ㄐㄧㄣˇ]穿[ㄔㄨㄢ]好[ㄏㄠˇ]（ㄩˇ ㄧ）躲[ㄉㄨㄛˇ]雨[ㄩˇ]。最[ㄗㄨㄟˋ]後[ㄏㄡˋ]，老[ㄌㄠˇ]師[ㄕ]提[ㄊㄧˊ]出[ㄔㄨ]一[ㄧ]個[˙ㄍㄜ]（問）題[ㄊㄧˊ]，你[ㄋㄧˇ]想[ㄒㄧㄤˇ]出[ㄔㄨ]（答）案[ㄢˋ]了[˙ㄌㄜ]嗎[˙ㄇㄚ]？`;
 
@@ -1290,76 +1389,45 @@
       showToast('已載入含括號標記範例');
     });
 
-    // 一鍵列印 / 另存 PDF
-    document.getElementById('btnPrint').addEventListener('click', () => {
-      state.selectedIds.clear();
-      refreshSelectionClasses();
-      window.print();
-    });
-
-    // 下載高解析度 PNG 圖片
-    document.getElementById('btnPng').addEventListener('click', async () => {
-      state.selectedIds.clear();
-      refreshSelectionClasses();
-      showToast('正在產生高解析度圖片...');
-      try {
-        const target = document.getElementById('essayWrapper');
-        const canvas = await html2canvas(target, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true
-        });
-        const link = document.createElement('a');
-        link.download = `國語國字注音考卷_${new Date().toISOString().slice(0, 10)}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast('圖片下載完成！');
-      } catch (err) {
-        console.error(err);
-        showToast('圖片產生失敗，建議改用「一鍵列印 / 另存 PDF」');
-      }
-    });
-
     /**
      * =========================================================================
-     * 5. 使用說明視窗與 Word 匯出引擎（.docx 零跑版 / .doc 可編輯直排表格）
+     * 5. 共用直行轉置與三種匯出引擎（PDF 列印 / Canvas 2D PNG / 單一大表格 .docx）
      * =========================================================================
      */
-    const helpModal = document.getElementById('helpModal');
-    function openHelpModal() {
-      helpModal.classList.remove('hidden');
-      helpModal.classList.add('flex');
-    }
-    function closeHelpModal() {
-      helpModal.classList.add('hidden');
-      helpModal.classList.remove('flex');
-    }
+    function buildVerticalLines(charsPerCol) {
+      const allLines = [];
+      const titleText = els.inputTitle.value.trim();
 
-    document.getElementById('btnHelp').addEventListener('click', openHelpModal);
-    document.getElementById('btnCloseHelp').addEventListener('click', closeHelpModal);
-    document.getElementById('btnCloseHelpFooter').addEventListener('click', closeHelpModal);
-    helpModal.addEventListener('click', (e) => {
-      if (e.target === helpModal) closeHelpModal();
-    });
-
-    // Word 下拉選單開關
-    const wordDropdown = document.getElementById('wordDropdown');
-    const wordExportWrapper = document.getElementById('wordExportWrapper');
-    document.getElementById('btnWordMenu').addEventListener('click', (e) => {
-      e.stopPropagation();
-      wordDropdown.classList.toggle('hidden');
-    });
-    document.addEventListener('click', (e) => {
-      if (!wordExportWrapper.contains(e.target)) {
-        wordDropdown.classList.add('hidden');
+      if (titleText) {
+        const titleChars = Array.from(titleText);
+        for (let i = 0; i < titleChars.length; i += charsPerCol) {
+          allLines.push(titleChars.slice(i, i + charsPerCol).map(ch => ({
+            isTitle: true,
+            hanzi: ch,
+            zhuyin: '',
+            mode: 'normal'
+          })));
+        }
       }
-    });
 
-    function getWorksheetFileName(ext) {
-      const rawTitle = (els.inputTitle.value || '國語國字注音考卷').trim();
-      const safeTitle = rawTitle.replace(/[\\/:*?"<>|]/g, '_');
-      const suffix = els.chkShowAnswers.checked ? '_解答卷' : '';
-      return `${safeTitle}${suffix}.${ext}`;
+      let currentLine = [];
+      for (const cell of state.cells) {
+        if (cell.type === 'break') {
+          if (currentLine.length > 0) {
+            allLines.push(currentLine);
+            currentLine = [];
+          }
+        } else {
+          currentLine.push(cell);
+          if (currentLine.length >= charsPerCol) {
+            allLines.push(currentLine);
+            currentLine = [];
+          }
+        }
+      }
+      if (currentLine.length > 0) allLines.push(currentLine);
+      if (allLines.length === 0) allLines.push([]);
+      return allLines;
     }
 
     function triggerDownloadBlob(blob, filename) {
@@ -1373,8 +1441,157 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    // 匯出 1：一鍵列印 / 另存 PDF
+    document.getElementById('btnPrint').addEventListener('click', () => {
+      state.selectedIds.clear();
+      refreshSelectionClasses();
+      window.print();
+    });
+
+    // 匯出 2：HTML5 Canvas 2D 直接繪製高解析度 (2x) PNG 圖片
+    document.getElementById('btnPng').addEventListener('click', async () => {
+      state.selectedIds.clear();
+      refreshSelectionClasses();
+      showToast('正在繪製高解析度考卷圖片 (.png)...');
+
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+        const scale = 2;
+        const cellSize = Number(els.rangeCellSize.value) || 46;
+        const zyW = Math.round(cellSize * 0.44);
+        const colGap = getColGapPx();
+        const charsPerCol = Number(els.rangeCharsPerCol.value) || 15;
+        const lines = buildVerticalLines(charsPerCol);
+        const batchProperSet = getBatchProperNounIdSet();
+        const showNormalZhuyin = els.chkShowNormalZhuyin.checked;
+        const showAnswers = els.chkShowAnswers.checked;
+        const fontFamily = els.selectFont.value;
+
+        const padX = 36;
+        const padY = 32;
+        const unitW = cellSize + zyW;
+        const totalW = padX * 2 + lines.length * unitW + Math.max(0, lines.length - 1) * colGap;
+        const maxRows = Math.max(1, ...lines.map(l => l.length));
+        const totalH = padY * 2 + maxRows * cellSize;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(totalW * scale);
+        canvas.height = Math.round(totalH * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        // 白色紙張背景
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, totalW, totalH);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 由右至左繪製每一直行（lines[0] 在最右側）
+        lines.forEach((line, lineIdx) => {
+          const x = totalW - padX - unitW - lineIdx * (unitW + colGap);
+
+          line.forEach((cell, rowIdx) => {
+            const y = padY + rowIdx * cellSize;
+
+            if (cell.isTitle) {
+              const ch = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi;
+              const styleStr = state.globalItalic ? 'italic ' : '';
+              ctx.font = `${styleStr}700 ${Math.round(cellSize * 0.62)}px ${fontFamily}`;
+              ctx.fillStyle = '#111111';
+              ctx.fillText(ch, x + cellSize / 2, y + cellSize / 2);
+              return;
+            }
+
+            const isBoxed = cell.mode !== 'normal';
+            const hideHanzi = cell.mode === 'test-hanzi' || cell.mode === 'test-both';
+            const hideZhuyin = cell.mode === 'test-zhuyin' || cell.mode === 'test-both';
+            const isPunct = cell.hanzi && isPunctuation(cell.hanzi);
+            const isBold = getEffectiveBold(cell);
+            const isItalic = getEffectiveItalic(cell);
+            const hasProper = getEffectiveProperNoun(cell, batchProperSet);
+
+            // 1. 考題雙格實體框線（精準對齊 0.5px 避免模糊，上下相鄰自然共用單線）
+            if (isBoxed) {
+              ctx.strokeStyle = '#222222';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, cellSize, cellSize);
+              ctx.strokeRect(Math.round(x + cellSize) + 0.5, Math.round(y) + 0.5, zyW, cellSize);
+            }
+
+            // 2. 私名號左側直線
+            if (hasProper) {
+              ctx.strokeStyle = '#222222';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(x - 4, y);
+              ctx.lineTo(x - 4, y + cellSize);
+              ctx.stroke();
+            }
+
+            // 3. 國字
+            const rawHanzi = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi || '';
+            if (rawHanzi && (!hideHanzi || showAnswers)) {
+              const hSize = Math.round(cellSize * (isPunct ? 0.64 : 0.68));
+              const fWeight = isBold ? '700' : '400';
+              const fStyle = isItalic ? 'italic' : 'normal';
+              ctx.font = `${fStyle} ${fWeight} ${hSize}px ${fontFamily}`;
+              ctx.fillStyle = hideHanzi ? '#dc2626' : '#111111';
+              const yOffset = (isPunct && SMALL_PUNCT_SET.has(cell.hanzi)) ? -cellSize * 0.05 : 0;
+              ctx.fillText(rawHanzi, x + cellSize / 2, y + cellSize / 2 + yOffset);
+            }
+
+            // 4. 注音與聲調
+            const shouldDrawZy = !isPunct && cell.zhuyin && (
+              hideZhuyin ? showAnswers : (isBoxed || showNormalZhuyin)
+            );
+            if (shouldDrawZy) {
+              const { hasNeutral, symbols, tone } = parseZhuyinParts(cell.zhuyin);
+              const zyFontSize = Math.max(9, Math.round(cellSize * 0.24));
+              const toneFontSize = Math.max(8, Math.round(cellSize * 0.22));
+              const lineStep = zyFontSize * 0.98;
+              const stack = [];
+              if (hasNeutral) stack.push({ ch: '˙', isNeutral: true });
+              symbols.forEach(s => stack.push({ ch: s, isNeutral: false }));
+
+              const totalStackH = stack.length * lineStep;
+              const startY = y + (cellSize - totalStackH) / 2 + lineStep / 2;
+              const centerX = x + cellSize + zyW / 2 - 1.5;
+
+              ctx.fillStyle = hideZhuyin ? '#dc2626' : '#111111';
+              stack.forEach((item, idx) => {
+                const symY = startY + idx * lineStep;
+                ctx.font = `${item.isNeutral ? '700' : '400'} ${zyFontSize}px ${fontFamily}`;
+                ctx.fillText(item.ch, centerX, symY);
+
+                // 二、三、四聲緊貼最後一個注音符號右上方
+                if (idx === stack.length - 1 && tone) {
+                  ctx.font = `400 ${toneFontSize}px ${fontFamily}`;
+                  ctx.fillText(tone, centerX + zyFontSize * 0.62, symY - zyFontSize * 0.28);
+                }
+              });
+            }
+          });
+        });
+
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            showToast('圖片產生失敗');
+            return;
+          }
+          const rawTitle = (els.inputTitle.value || '國語國字注音考卷').trim().replace(/[\\/:*?"<>|]/g, '_');
+          const suffix = showAnswers ? '_解答卷' : '';
+          triggerDownloadBlob(blob, `${rawTitle}${suffix}.png`);
+          showToast('高解析度考卷圖片 (.png) 下載完成！');
+        }, 'image/png');
+      } catch (err) {
+        console.error(err);
+        showToast('圖片繪製失敗，建議改用「一鍵列印 / 另存 PDF」');
+      }
+    });
+
     /**
-     * 純 JavaScript 輕量 Store-mode ZIP 封裝器（作為 JSZip CDN 的離線備援）
+     * 純 JavaScript Store-mode ZIP 封裝器（零外部依賴，確保 .docx 隨時可用）
      */
     function createSimpleZipBlob(files) {
       const crcTable = new Uint32Array(256);
@@ -1441,141 +1658,6 @@
       });
     }
 
-    /**
-     * 模式 A：匯出標準 Word 檔 (.docx・零跑版推薦)
-     */
-    async function exportDocx() {
-      wordDropdown.classList.add('hidden');
-      state.selectedIds.clear();
-      refreshSelectionClasses();
-      showToast('正在產生標準 Word 檔 (.docx)...');
-
-      try {
-        const target = document.getElementById('essayWrapper');
-        const canvas = await html2canvas(target, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true
-        });
-
-        const pngDataUrl = canvas.toDataURL('image/png');
-        const base64Data = pngDataUrl.split(',')[1];
-        const binaryStr = atob(base64Data);
-        const pngBytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i++) pngBytes[i] = binaryStr.charCodeAt(i);
-
-        // 依圖片長寬比自動選擇 A4 橫式或直式，確保最佳閱讀比例
-        const isLandscape = canvas.width >= canvas.height;
-        const pageW = isLandscape ? 16838 : 11906; // twips (297mm / 210mm)
-        const pageH = isLandscape ? 11906 : 16838;
-        const orientAttr = isLandscape ? ' w:orient="landscape"' : '';
-
-        // 可印區上限（扣除左右上下各 12.7mm = 720 twips，1mm = 36000 EMU）
-        const maxEmuW = isLandscape ? 9777600 : 6645600;
-        const maxEmuH = isLandscape ? 6400000 : 9500000;
-
-        // 原始邏輯寬高轉 EMU（html2canvas scale=2，故 1 canvas px = 4762.5 EMU）
-        let cx = Math.round(canvas.width * 4762.5);
-        let cy = Math.round(canvas.height * 4762.5);
-        const scaleRatio = Math.min(1, maxEmuW / cx, maxEmuH / cy);
-        cx = Math.round(cx * scaleRatio);
-        cy = Math.round(cy * scaleRatio);
-
-        const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Default Extension="png" ContentType="image/png"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-</Types>`;
-
-        const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`;
-
-        const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
-</Relationships>`;
-
-        const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
-            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-  <w:body>
-    <w:p>
-      <w:pPr><w:jc w:val="center"/></w:pPr>
-      <w:r>
-        <w:drawing>
-          <wp:inline distT="0" distB="0" distL="0" distR="0">
-            <wp:extent cx="${cx}" cy="${cy}"/>
-            <wp:docPr id="1" name="ZhuyinWorksheet"/>
-            <a:graphic>
-              <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-                <pic:pic>
-                  <pic:nvPicPr>
-                    <pic:cNvPr id="0" name="image1.png"/>
-                    <pic:cNvPicPr/>
-                  </pic:nvPicPr>
-                  <pic:blipFill>
-                    <a:blip r:embed="rIdImage1"/>
-                    <a:stretch><a:fillRect/></a:stretch>
-                  </pic:blipFill>
-                  <pic:spPr>
-                    <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
-                    <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-                  </pic:spPr>
-                </pic:pic>
-              </a:graphicData>
-            </a:graphic>
-          </wp:inline>
-        </w:drawing>
-      </w:r>
-    </w:p>
-    <w:p/>
-    <w:sectPr>
-      <w:pgSz w:w="${pageW}" w:h="${pageH}"${orientAttr}/>
-      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="450" w:footer="450" w:gutter="0"/>
-    </w:sectPr>
-  </w:body>
-</w:document>`;
-
-        let blob;
-        if (window.JSZip) {
-          const zip = new window.JSZip();
-          zip.file('[Content_Types].xml', contentTypesXml);
-          zip.file('_rels/.rels', relsXml);
-          zip.file('word/_rels/document.xml.rels', docRelsXml);
-          zip.file('word/document.xml', documentXml);
-          zip.file('word/media/image1.png', pngBytes);
-          blob = await zip.generateAsync({
-            type: 'blob',
-            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          });
-        } else {
-          blob = createSimpleZipBlob([
-            { name: '[Content_Types].xml', data: contentTypesXml },
-            { name: '_rels/.rels', data: relsXml },
-            { name: 'word/_rels/document.xml.rels', data: docRelsXml },
-            { name: 'word/document.xml', data: documentXml },
-            { name: 'word/media/image1.png', data: pngBytes }
-          ]);
-        }
-
-        triggerDownloadBlob(blob, getWorksheetFileName('docx'));
-        showToast('零跑版圖片 Word 檔 (.docx) 下載完成！');
-      } catch (err) {
-        console.error(err);
-        showToast('Word (.docx) 匯出失敗，請稍後再試');
-      }
-    }
-
-    /**
-     * XML 特殊字元跳脫工具
-     */
     function escapeXml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -1585,31 +1667,9 @@
         .replace(/'/g, '&apos;');
     }
 
-    /**
-     * 解析注音字串為 { hasNeutral, symbols, tone }
-     */
-    function parseZhuyinParts(zhuyinStr) {
-      if (!zhuyinStr) return { hasNeutral: false, symbols: [], tone: '' };
-      let str = zhuyinStr.trim();
-      const hasNeutral = str.includes('˙');
-      str = str.replace(/˙/g, '');
-      let tone = '';
-      const toneMatch = str.match(/[ˊˇˋ]/);
-      if (toneMatch) {
-        tone = toneMatch[0];
-        str = str.replace(/[ˊˇˋ]/g, '');
-      }
-      return { hasNeutral, symbols: Array.from(str), tone };
-    }
-
-    /**
-     * 取得目前選取字體對應的 Word 東亞字型名稱
-     */
     function getWordFontName() {
       const selectedOpt = els.selectFont.options[els.selectFont.selectedIndex];
-      if (selectedOpt && selectedOpt.dataset.wordFont) {
-        return selectedOpt.dataset.wordFont;
-      }
+      if (selectedOpt && selectedOpt.dataset.wordFont) return selectedOpt.dataset.wordFont;
       const val = els.selectFont.value || '';
       if (val.includes('Iansui')) return 'Iansui';
       if (val.includes('LXGW WenKai TC')) return 'LXGW WenKai TC';
@@ -1618,37 +1678,30 @@
       if (val.includes('Noto Sans TC')) return 'Noto Sans TC';
       if (val.includes('Klee One')) return 'Klee One';
       if (val.includes('DFKai-SB') || val.includes('標楷體')) return '標楷體';
-      if (val.includes('JhengHei')) return '微軟正黑體';
       return '新細明體';
     }
 
-    /**
-     * 模式 B（方案 A）：匯出原生可編輯 Word 檔 (.docx・單一大表格・聲調右上標精準對齊)
-     */
+    // 匯出 3：單一大表格可編輯原生 OpenXML Word 檔 (.docx)
     async function exportTableDocx() {
-      wordDropdown.classList.add('hidden');
       state.selectedIds.clear();
       refreshSelectionClasses();
       showToast('正在產生單一大表格 Word 檔 (.docx)...');
 
       try {
-        // 1. A4 直式頁面設定（單位：twips，1pt = 20 twips）
-        const PAGE_W = 11906; // 210mm
+        const PAGE_W = 11906; // A4 直式 210mm (twips)
         const PAGE_H = 16838; // 297mm
         const MARGIN = 720;   // 12.7mm
-        const PRINT_W = PAGE_W - MARGIN * 2; // 10466 twips
-        const PRINT_H = PAGE_H - MARGIN * 2; // 15398 twips
+        const PRINT_W = PAGE_W - MARGIN * 2;
+        const PRINT_H = PAGE_H - MARGIN * 2;
 
         const cellSizePx = Number(els.rangeCellSize.value) || 46;
-        const colGapPx = Number(els.rangeColGap.value) || 22;
+        const colGapPx = getColGapPx();
         const userCharsPerCol = Number(els.rangeCharsPerCol.value) || 15;
         const showNormalZhuyin = els.chkShowNormalZhuyin.checked;
         const showAnswers = els.chkShowAnswers.checked;
-        const titleText = els.inputTitle.value.trim();
-        const properNounIds = getProperNounIdSet();
+        const batchProperSet = getBatchProperNounIdSet();
         const fontName = getWordFontName();
 
-        // 計算單格與欄寬（twips）
         const cellTwips = Math.round(cellSizePx * 13.5);
         const rowHeightTwips = cellTwips;
         const hanziW = cellTwips;
@@ -1657,72 +1710,32 @@
         const gapW = Math.max(80, Math.round(colGapPx * 11));
         const lineUnitW = hanziW + zySymW + zyToneW;
 
-        // 依 A4 可印高度與寬度計算每行字數與每頁直行數
         const maxRowsByPage = Math.max(6, Math.floor(PRINT_H / rowHeightTwips));
         const charsPerCol = Math.min(userCharsPerCol, maxRowsByPage);
         const linesPerPage = Math.max(1, Math.floor((PRINT_W + gapW) / (lineUnitW + gapW)));
 
-        // 字級（OpenXML 半點單位 half-points，1pt = 2 half-pt）
         const hanziHalfPt = Math.max(24, Math.round(cellSizePx * 0.88));
         const titleHalfPt = Math.max(24, Math.round(cellSizePx * 0.82));
         const zyHalfPt = Math.max(12, Math.round(cellSizePx * 0.32));
         const toneHalfPt = Math.max(11, Math.round(cellSizePx * 0.30));
-        const zyLineTwips = Math.round(zyHalfPt * 10.5); // 緊密直排注音行高
+        const zyLineTwips = Math.round(zyHalfPt * 10.5);
 
-        // 2. 將標題與文章轉置為直行陣列（每行最多 charsPerCol 字）
-        const allLines = [];
-
-        if (titleText) {
-          const titleChars = Array.from(titleText);
-          for (let i = 0; i < titleChars.length; i += charsPerCol) {
-            const slice = titleChars.slice(i, i + charsPerCol).map(ch => ({
-              isTitle: true,
-              hanzi: ch,
-              zhuyin: '',
-              mode: 'normal'
-            }));
-            allLines.push(slice);
-          }
-        }
-
-        let currentLine = [];
-        for (const cell of state.cells) {
-          if (cell.type === 'break') {
-            if (currentLine.length > 0) {
-              allLines.push(currentLine);
-              currentLine = [];
-            }
-          } else {
-            currentLine.push(cell);
-            if (currentLine.length >= charsPerCol) {
-              allLines.push(currentLine);
-              currentLine = [];
-            }
-          }
-        }
-        if (currentLine.length > 0) allLines.push(currentLine);
-        if (allLines.length === 0) allLines.push([]);
-
-        // 3. 依 linesPerPage 自動分頁
+        const allLines = buildVerticalLines(charsPerCol);
         const pages = [];
         for (let i = 0; i < allLines.length; i += linesPerPage) {
           pages.push(allLines.slice(i, i + linesPerPage));
         }
 
-        // 輔助函式：建立儲存格框線 XML
         const bSolid = (sz = 6, color = '222222') => `w:val="single" w:sz="${sz}" w:space="0" w:color="${color}"`;
         const bNone = 'w:val="none" w:sz="0" w:space="0" w:color="auto"';
         const makeBorders = (t, l, b, r) => `<w:tcBorders><w:top ${t}/><w:left ${l}/><w:bottom ${b}/><w:right ${r}/></w:tcBorders>`;
         const zeroMargins = '<w:tcMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>';
-        const fontXml = `<w:rFonts w:ascii="${fontName}" w:hAnsi="${fontName}" w:eastAsia="${fontName}" w:cs="${fontName}"/>`;
+        const fontXml = `<w:rFonts w:ascii="${escapeXml(fontName)}" w:hAnsi="${escapeXml(fontName)}" w:eastAsia="${escapeXml(fontName)}" w:cs="${escapeXml(fontName)}"/>`;
 
-        // 4. 逐頁建立單一大表格 XML
         const pageTablesXml = pages.map((pageLines, pageIdx) => {
-          // Word 表格由左至右排列，因此將直行反轉（最右側為該頁第 1 行）
           const displayLines = [...pageLines].reverse();
           const numLines = displayLines.length;
 
-          // 建構 <w:tblGrid>
           let tblGridCols = '';
           let totalTableW = 0;
           for (let c = 0; c < numLines; c++) {
@@ -1734,7 +1747,6 @@
             }
           }
 
-          // 建構每一列 <w:tr>
           let rowsXml = '';
           for (let r = 0; r < charsPerCol; r++) {
             let cellsXml = '';
@@ -1742,19 +1754,18 @@
               const cell = displayLines[c][r];
 
               if (!cell) {
-                // 空白格（國字欄 + 注音欄 + 聲調欄）
                 cellsXml += `
                   <w:tc><w:tcPr><w:tcW w:w="${hanziW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
                   <w:tc><w:tcPr><w:tcW w:w="${zySymW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
                   <w:tc><w:tcPr><w:tcW w:w="${zyToneW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>`;
               } else if (cell.isTitle) {
-                // 大題標題字元
                 const ch = escapeXml(PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi);
+                const titleItalicXml = state.globalItalic ? '<w:i/><w:iCs/>' : '';
                 cellsXml += `
                   <w:tc>
                     <w:tcPr><w:tcW w:w="${hanziW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}<w:vAlign w:val="center"/></w:tcPr>
                     <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr>
-                      <w:r><w:rPr>${fontXml}<w:b/><w:sz w:val="${titleHalfPt}"/><w:szCs w:val="${titleHalfPt}"/><w:color w:val="111111"/></w:rPr><w:t>${ch}</w:t></w:r>
+                      <w:r><w:rPr>${fontXml}<w:b/>${titleItalicXml}<w:sz w:val="${titleHalfPt}"/><w:szCs w:val="${titleHalfPt}"/><w:color w:val="111111"/></w:rPr><w:t>${ch}</w:t></w:r>
                     </w:p>
                   </w:tc>
                   <w:tc><w:tcPr><w:tcW w:w="${zySymW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>
@@ -1764,9 +1775,10 @@
                 const hideHanzi = cell.mode === 'test-hanzi' || cell.mode === 'test-both';
                 const hideZhuyin = cell.mode === 'test-zhuyin' || cell.mode === 'test-both';
                 const isPunct = cell.hanzi && isPunctuation(cell.hanzi);
-                const hasProper = properNounIds.has(cell.id);
+                const isBold = getEffectiveBold(cell);
+                const isItalic = getEffectiveItalic(cell);
+                const hasProper = getEffectiveProperNoun(cell, batchProperSet);
 
-                // 框線規則：考題雙格顯示實線，注音符號欄與聲調欄視覺合併為同一注音格
                 const hanziLeftB = hasProper ? bSolid(12, '222222') : (isBoxed ? bSolid(6, '222222') : bNone);
                 const hanziBorders = isBoxed
                   ? makeBorders(bSolid(6), hanziLeftB, bSolid(6), bSolid(6))
@@ -1780,15 +1792,15 @@
                   ? makeBorders(bSolid(6), bNone, bSolid(6), bSolid(6))
                   : makeBorders(bNone, bNone, bNone, bNone);
 
-                // 國字內容
                 const rawHanzi = PUNCT_VERTICAL_MAP[cell.hanzi] || cell.hanzi || '';
                 let hanziRunXml = '';
                 if (rawHanzi && (!hideHanzi || showAnswers)) {
                   const hColor = hideHanzi ? 'D32F2F' : '111111';
-                  hanziRunXml = `<w:r><w:rPr>${fontXml}<w:sz w:val="${hanziHalfPt}"/><w:szCs w:val="${hanziHalfPt}"/><w:color w:val="${hColor}"/></w:rPr><w:t>${escapeXml(rawHanzi)}</w:t></w:r>`;
+                  const boldXml = isBold ? '<w:b/><w:bCs/>' : '';
+                  const italicXml = isItalic ? '<w:i/><w:iCs/>' : '';
+                  hanziRunXml = `<w:r><w:rPr>${fontXml}${boldXml}${italicXml}<w:sz w:val="${hanziHalfPt}"/><w:szCs w:val="${hanziHalfPt}"/><w:color w:val="${hColor}"/></w:rPr><w:t>${escapeXml(rawHanzi)}</w:t></w:r>`;
                 }
 
-                // 注音與聲調內容
                 let zySymRunsXml = '';
                 let zyToneRunsXml = '';
                 const shouldRenderZhuyin = !isPunct && cell.zhuyin && (
@@ -1800,7 +1812,6 @@
                   const zColor = hideZhuyin ? 'D32F2F' : '111111';
                   const zyRPr = `<w:rPr>${fontXml}<w:sz w:val="${zyHalfPt}"/><w:szCs w:val="${zyHalfPt}"/><w:color w:val="${zColor}"/></w:rPr>`;
 
-                  // 注音符號欄（輕聲置頂 + 1~3 碼直排堆疊）
                   const stackLines = [];
                   if (hasNeutral) stackLines.push('˙');
                   symbols.forEach(s => stackLines.push(s));
@@ -1810,7 +1821,6 @@
                     return `<w:r>${zyRPr}<w:t>${escapeXml(sym)}</w:t>${br}</w:r>`;
                   }).join('');
 
-                  // 聲調欄（精準對齊最後一個注音符號的右上上標）
                   if (tone) {
                     const emptyPrefixCount = Math.max(0, stackLines.length - 1);
                     let prefixXml = '';
@@ -1841,7 +1851,6 @@
                   </w:tc>`;
               }
 
-              // 行距空白欄（最後一行右側不加）
               if (c < numLines - 1) {
                 cellsXml += `<w:tc><w:tcPr><w:tcW w:w="${gapW}" w:type="dxa"/>${makeBorders(bNone, bNone, bNone, bNone)}${zeroMargins}</w:tcPr><w:p/></w:tc>`;
               }
@@ -1875,7 +1884,6 @@
             ${pageBreak}`;
         }).join('');
 
-        // 5. 封裝標準 OpenXML (.docx)
         const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -1921,43 +1929,29 @@
   </w:body>
 </w:document>`;
 
-        let blob;
-        if (window.JSZip) {
-          const zip = new window.JSZip();
-          zip.file('[Content_Types].xml', contentTypesXml);
-          zip.file('_rels/.rels', relsXml);
-          zip.file('word/_rels/document.xml.rels', docRelsXml);
-          zip.file('word/styles.xml', stylesXml);
-          zip.file('word/document.xml', documentXml);
-          blob = await zip.generateAsync({
-            type: 'blob',
-            mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-          });
-        } else {
-          blob = createSimpleZipBlob([
-            { name: '[Content_Types].xml', data: contentTypesXml },
-            { name: '_rels/.rels', data: relsXml },
-            { name: 'word/_rels/document.xml.rels', data: docRelsXml },
-            { name: 'word/styles.xml', data: stylesXml },
-            { name: 'word/document.xml', data: documentXml }
-          ]);
-        }
+        const blob = createSimpleZipBlob([
+          { name: '[Content_Types].xml', data: contentTypesXml },
+          { name: '_rels/.rels', data: relsXml },
+          { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+          { name: 'word/styles.xml', data: stylesXml },
+          { name: 'word/document.xml', data: documentXml }
+        ]);
 
         const rawTitle = (els.inputTitle.value || '國語國字注音考卷').trim().replace(/[\\/:*?"<>|]/g, '_');
         const suffix = showAnswers ? '_解答卷' : '';
-        triggerDownloadBlob(blob, `${rawTitle}${suffix}_單一大表格.docx`);
+        triggerDownloadBlob(blob, `${rawTitle}${suffix}.docx`);
         showToast('單一大表格 Word 檔 (.docx) 下載完成！');
       } catch (err) {
         console.error(err);
-        showToast('單一大表格 Word (.docx) 匯出失敗，請稍後再試');
+        showToast('Word (.docx) 匯出失敗，請稍後再試');
       }
     }
 
-    document.getElementById('btnExportDocx').addEventListener('click', exportDocx);
-    document.getElementById('btnExportDoc').addEventListener('click', exportTableDocx);
+    document.getElementById('btnExportDocx').addEventListener('click', exportTableDocx);
 
-    // 初始化載入含括號標記範例
+    // 初始化
     window.addEventListener('DOMContentLoaded', () => {
+      syncCssVariables();
       els.inputText.value = SAMPLE_MARKED;
       state.cells = parseArticleToCells(SAMPLE_MARKED);
       renderWorksheet();
