@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>紙本假單產生器</title>
+  <title>學生紙本假單產生器</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -91,6 +91,12 @@
       width: 24px;
     }
 
+    .vertical-label-sm {
+      font-size: 9.5px;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+
     /* 公文表格樣式 */
     .official-table {
       width: 100%;
@@ -98,16 +104,16 @@
       flex: 1;
       border-collapse: collapse;
       table-layout: fixed;
-      font-size: 12.5px;
-      line-height: 1.25;
+      font-size: 12px;
+      line-height: 1.2;
     }
 
     .official-table td,
     .official-table th {
       border: 1px solid #000000;
-      padding: 2px 6px;
+      padding: 1px 5px;
       vertical-align: middle;
-      word-break: break-word;
+      overflow: hidden;
     }
 
     /* 螢幕預覽時的核准層級提示高亮 */
@@ -317,14 +323,14 @@
         <!-- 部別切換 -->
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1.5">部別</label>
-          <div class="grid grid-cols-3 gap-2" id="divisionGroup">
+          <div class="grid grid-cols-2 gap-2" id="divisionGroup">
             <button type="button" data-division="high" onclick="setDivision('high')" class="division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer">
               ☑ 高中部
             </button>
             <button type="button" data-division="junior" onclick="setDivision('junior')" class="division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">
               ☐ 國中部
             </button>
-            <button type="button" data-division="elementary" onclick="setDivision('elementary')" class="division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">
+            <button type="button" data-division="elementary" onclick="setDivision('elementary')" class="division-btn hidden p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">
               ☐ 國小部
             </button>
           </div>
@@ -570,9 +576,28 @@
           <p class="text-[11px] text-slate-500 mt-1.5">預設為「雲林縣立麥寮高級中學」，設定值會自動儲存在本機瀏覽器。</p>
         </div>
 
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">請假單顯示部別（預設：高中部、國中部）</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer select-none">
+              <input type="checkbox" id="settingDivHigh" value="high" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-700">高中部</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer select-none">
+              <input type="checkbox" id="settingDivJunior" value="junior" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-700">國中部</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer select-none">
+              <input type="checkbox" id="settingDivElem" value="elementary" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-xs font-semibold text-slate-700">國小部</span>
+            </label>
+          </div>
+          <p id="settingsDivError" class="hidden text-[11px] text-rose-600 font-semibold mt-1.5">請至少勾選一個部別。</p>
+        </div>
+
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-          <button type="button" onclick="resetSchoolNameToDefault()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
-            恢復預設校名
+          <button type="button" onclick="resetSchoolSettingsToDefault()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            恢復預設值
           </button>
           <div class="flex items-center gap-2">
             <button type="button" onclick="closeSettingsModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer">
@@ -795,6 +820,7 @@
 
   <script>
     const DEFAULT_SCHOOL_NAME = '雲林縣立麥寮高級中學';
+    const DEFAULT_ENABLED_DIVISIONS = ['high', 'junior'];
     const STORAGE_KEY_SETTINGS = 'mailiao_school_settings_v1';
     const STORAGE_KEY_FORM = 'mailiao_leave_form_state_v2';
     const STORAGE_KEY_ROSTER = 'mailiao_student_roster_v1';
@@ -802,7 +828,8 @@
 
     // 學校設定物件
     let schoolSettings = {
-      schoolName: DEFAULT_SCHOOL_NAME
+      schoolName: DEFAULT_SCHOOL_NAME,
+      enabledDivisions: [...DEFAULT_ENABLED_DIVISIONS]
     };
 
     // 表單核心狀態
@@ -927,6 +954,12 @@
           if (parsed && typeof parsed.schoolName === 'string' && parsed.schoolName.trim()) {
             schoolSettings.schoolName = parsed.schoolName.trim();
           }
+          if (parsed && Array.isArray(parsed.enabledDivisions)) {
+            const valid = parsed.enabledDivisions.filter(d => ['high', 'junior', 'elementary'].includes(d));
+            if (valid.length > 0) {
+              schoolSettings.enabledDivisions = valid;
+            }
+          }
         }
       } catch (e) {
         console.warn('讀取學校設定失敗', e);
@@ -959,11 +992,31 @@
 
       const rulesFooter = document.getElementById('rulesSchoolFooter');
       if (rulesFooter) rulesFooter.textContent = `${name} 學務處生活輔導組 製`;
+
+      // 依設定更新左側部別按鈕顯示與欄數
+      const enabled = schoolSettings.enabledDivisions || DEFAULT_ENABLED_DIVISIONS;
+      const groupEl = document.getElementById('divisionGroup');
+      if (groupEl) {
+        groupEl.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3');
+        groupEl.classList.add(`grid-cols-${Math.min(3, Math.max(1, enabled.length))}`);
+      }
+      document.querySelectorAll('.division-btn').forEach(btn => {
+        if (enabled.includes(btn.dataset.division)) {
+          btn.classList.remove('hidden');
+        } else {
+          btn.classList.add('hidden');
+        }
+      });
     }
 
     function openSettingsModal() {
       const input = document.getElementById('schoolNameInput');
       if (input) input.value = schoolSettings.schoolName || DEFAULT_SCHOOL_NAME;
+      const enabled = schoolSettings.enabledDivisions || DEFAULT_ENABLED_DIVISIONS;
+      document.getElementById('settingDivHigh').checked = enabled.includes('high');
+      document.getElementById('settingDivJunior').checked = enabled.includes('junior');
+      document.getElementById('settingDivElem').checked = enabled.includes('elementary');
+      document.getElementById('settingsDivError').classList.add('hidden');
       document.getElementById('settingsModal').classList.remove('hidden');
     }
 
@@ -971,18 +1024,42 @@
       document.getElementById('settingsModal').classList.add('hidden');
     }
 
-    function resetSchoolNameToDefault() {
+    function resetSchoolSettingsToDefault() {
       const input = document.getElementById('schoolNameInput');
       if (input) input.value = DEFAULT_SCHOOL_NAME;
+      document.getElementById('settingDivHigh').checked = true;
+      document.getElementById('settingDivJunior').checked = true;
+      document.getElementById('settingDivElem').checked = false;
+      document.getElementById('settingsDivError').classList.add('hidden');
     }
 
     function saveSchoolSettingsFromModal() {
       const input = document.getElementById('schoolNameInput');
       const newName = (input ? input.value.trim() : '') || DEFAULT_SCHOOL_NAME;
+
+      const selectedDivs = [];
+      if (document.getElementById('settingDivHigh').checked) selectedDivs.push('high');
+      if (document.getElementById('settingDivJunior').checked) selectedDivs.push('junior');
+      if (document.getElementById('settingDivElem').checked) selectedDivs.push('elementary');
+
+      if (selectedDivs.length === 0) {
+        document.getElementById('settingsDivError').classList.remove('hidden');
+        return;
+      }
+
       schoolSettings.schoolName = newName;
+      schoolSettings.enabledDivisions = selectedDivs;
       saveSchoolSettings();
       applySchoolNameUI();
-      renderThreePartForms();
+
+      // 若目前表單選中的部別已被取消勾選，自動切換至第一個啟用的部別
+      if (!selectedDivs.includes(state.division)) {
+        state.division = selectedDivs[0];
+        syncInputsFromState();
+        updateAll(true);
+      } else {
+        renderThreePartForms();
+      }
       closeSettingsModal();
     }
 
@@ -1210,13 +1287,16 @@
     function syncInputsFromState() {
       updateGradeOptions();
 
+      const enabled = schoolSettings.enabledDivisions || DEFAULT_ENABLED_DIVISIONS;
       document.querySelectorAll('.division-btn').forEach(btn => {
-        const isSelected = btn.dataset.division === state.division;
-        const label = getDivisionLabel(btn.dataset.division);
+        const divKey = btn.dataset.division;
+        const isSelected = divKey === state.division;
+        const label = getDivisionLabel(divKey);
+        const hiddenClass = enabled.includes(divKey) ? '' : ' hidden';
         btn.textContent = `${isSelected ? '☑' : '☐'} ${label}`;
-        btn.className = isSelected
+        btn.className = (isSelected
           ? 'division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer'
-          : 'division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer';
+          : 'division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer') + hiddenClass;
       });
 
       document.getElementById('classSelect').value = state.classNum;
@@ -1631,6 +1711,13 @@
 
     function applyStudentFromRoster(division, grade, classNum, seatNum, studentId, name, syncCascade = true, studentIdx = null) {
       state.division = ['high', 'junior', 'elementary'].includes(division) ? division : 'high';
+      // 若快選的學生屬於尚未在設定中勾選的部別，自動啟用該部別避免畫面無法顯示
+      if (!schoolSettings.enabledDivisions.includes(state.division)) {
+        schoolSettings.enabledDivisions.push(state.division);
+        schoolSettings.enabledDivisions.sort((a, b) => getDivisionOrder(a) - getDivisionOrder(b));
+        saveSchoolSettings();
+        applySchoolNameUI();
+      }
       let normalizedGrade = normalizeNumericString(grade);
       if (state.division === 'junior' && ['1', '2', '3'].includes(normalizedGrade)) {
         normalizedGrade = String(Number(normalizedGrade) + 6);
@@ -1968,14 +2055,19 @@
     function renderThreePartForms() {
       const container = document.getElementById('threePartSheet');
       const schoolName = escapeHTML(schoolSettings.schoolName || DEFAULT_SCHOOL_NAME);
+      const enabledDivs = (schoolSettings.enabledDivisions && schoolSettings.enabledDivisions.length > 0)
+        ? schoolSettings.enabledDivisions
+        : DEFAULT_ENABLED_DIVISIONS;
       const sROC = toROCDate(state.startDate);
       const eROC = toROCDate(state.endDate);
       const fROC = toROCDate(state.fillDate);
       const days = parseFloat(state.totalDays) || 0;
 
-      const highCheck = state.division === 'high' ? '☑' : '☐';
-      const juniorCheck = state.division === 'junior' ? '☑' : '☐';
-      const elemCheck = state.division === 'elementary' ? '☑' : '☐';
+      // 依設定動態產生左上角部別勾選項目（預設為高中部、國中部）
+      const divisionLinesHTML = enabledDivs.map(divKey => {
+        const checked = state.division === divKey ? '☑' : '☐';
+        return `<div class="leading-tight">${checked}${getDivisionLabel(divKey)}</div>`;
+      }).join('');
 
       const rPersonal = state.reason === '事假' ? '☑' : '☐';
       const rSick = state.reason === '病假' ? '☑' : '☐';
@@ -1987,6 +2079,10 @@
       const approveChief = days >= 2 && days < 3 ? 'approval-active' : '';
       const approveDirector = days >= 3 ? 'approval-active' : '';
 
+      const proofDisplay = state.proofDoc
+        ? `<span class="text-[11px]">檢附證明：<strong>${escapeHTML(state.proofDoc)}</strong></span>`
+        : '檢附證明文件';
+
       const slips = [
         { leftLabel: '本聯送學務處登記', rightLabel: '' },
         { leftLabel: '本聯由導師自存', rightLabel: '' },
@@ -1996,109 +2092,120 @@
       container.innerHTML = slips.map((slip, index) => `
         <div class="slip-container">
           <!-- 左側直書用途欄 -->
-          <div class="vertical-label vertical-label-left ${slip.leftLabel.length > 10 ? 'text-[9.5px] tracking-tight' : ''}">
+          <div class="vertical-label vertical-label-left ${slip.leftLabel.length > 10 ? 'vertical-label-sm' : ''}">
             ${slip.leftLabel}
           </div>
 
-          <!-- 主要公文表格 -->
+          <!-- 主要公文表格（完全對齊正本 6 欄 10 列框線結構） -->
           <div class="flex-1 min-w-0 flex flex-col">
-            <div class="text-center font-bold text-[15.5px] tracking-[0.22em] leading-tight mb-1 shrink-0">
+            <div class="text-center font-bold text-[15px] tracking-[0.26em] leading-tight mb-1 shrink-0">
               ${schoolName}學生請假單
             </div>
 
             <table class="official-table">
               <colgroup>
-                <col style="width: 78px;" />
-                <col style="width: 24%;" />
-                <col style="width: 27%;" />
-                <col style="width: auto;" />
+                <col style="width: 18%;" />
+                <col style="width: 13%;" />
+                <col style="width: 9%;" />
+                <col style="width: 9%;" />
+                <col style="width: 22%;" />
+                <col style="width: 29%;" />
               </colgroup>
               <tbody>
-                <!-- 第 1 列：部別、班級、學號座號、姓名 -->
-                <tr>
-                  <td class="text-center font-semibold px-1 text-[11px]">
-                    <div class="leading-tight">${highCheck} 高中部</div>
-                    <div class="leading-tight">${juniorCheck} 國中部</div>
-                    <div class="leading-tight">${elemCheck} 國小部</div>
+                <!-- 第 1 列：基本資料標題列 -->
+                <tr style="height: 8%;">
+                  <td rowspan="2" class="text-center font-semibold px-1 ${enabledDivs.length >= 3 ? 'text-[10.5px]' : 'text-[12.5px]'} whitespace-nowrap">
+                    ${divisionLinesHTML}
                   </td>
-                  <td class="text-center">
-                    <div class="text-[11px] text-gray-700 leading-tight">班級</div>
-                    <div class="font-bold text-[13.5px] mt-0.5">${escapeHTML(state.grade)} 年 ${escapeHTML(state.classNum)} 班</div>
-                  </td>
-                  <td class="text-center">
-                    <div class="flex justify-around text-[11px] text-gray-700 leading-tight">
-                      <span>座號</span><span>學號</span>
-                    </div>
-                    <div class="flex justify-around font-bold text-[13px] mt-0.5">
-                      <span>${escapeHTML(state.seatNum)}</span>
-                      <span class="font-mono">${escapeHTML(state.studentId) || '　　　'}</span>
-                    </div>
-                  </td>
-                  <td class="text-center">
-                    <div class="text-[11px] text-gray-700 leading-tight">姓名</div>
-                    <div class="font-bold text-[14.5px] tracking-widest mt-0.5">${escapeHTML(state.studentName) || '　　　'}</div>
+                  <td colspan="2" class="text-center font-medium tracking-[0.4em] whitespace-nowrap">班級</td>
+                  <td class="text-center font-medium whitespace-nowrap">座號</td>
+                  <td class="text-center font-medium tracking-[0.4em] whitespace-nowrap">學號</td>
+                  <td class="text-center font-medium tracking-[0.4em] whitespace-nowrap">姓名</td>
+                </tr>
+
+                <!-- 第 2 列：基本資料數值列 -->
+                <tr style="height: 9%;">
+                  <td colspan="2" class="text-center font-bold text-[13px] whitespace-nowrap">${escapeHTML(state.grade)} 年 ${escapeHTML(state.classNum)} 班</td>
+                  <td class="text-center font-bold text-[13px] whitespace-nowrap">${escapeHTML(state.seatNum)}</td>
+                  <td class="text-center font-bold font-mono text-[12.5px] whitespace-nowrap">${escapeHTML(state.studentId)}</td>
+                  <td class="text-center font-bold text-[13.5px] tracking-widest whitespace-nowrap">${escapeHTML(state.studentName)}</td>
+                </tr>
+
+                <!-- 第 3 列：請假事由 -->
+                <tr style="height: 12%;">
+                  <td class="text-center font-medium whitespace-nowrap">請假事由</td>
+                  <td colspan="5" class="px-2 text-[12px] whitespace-nowrap" style="vertical-align: top; padding-top: 4px;">
+                    <span>${rPersonal}事假、</span>
+                    <span>${rSick}病假、</span>
+                    <span>${rFuneral}喪假、</span>
+                    <span>${rOther}其他：${otherText}</span>
                   </td>
                 </tr>
 
-                <!-- 第 2 列：請假事由 -->
-                <tr>
-                  <td class="text-center font-semibold">請假事由</td>
-                  <td colspan="3" class="px-2.5 text-[13px]">
-                    <span class="mr-3">${rPersonal} 事假</span>
-                    <span class="mr-3">${rSick} 病假</span>
-                    <span class="mr-3">${rFuneral} 喪假</span>
-                    <span>${rOther} 其他：${otherText || '　　　　'}</span>
-                  </td>
-                </tr>
-
-                <!-- 第 3 列：請假起迄日期與檢附證明／家長簽名 -->
-                <tr>
-                  <td class="text-center font-semibold">請假起迄<br/>日　　期</td>
-                  <td colspan="2" class="px-2 text-[12.5px] leading-snug">
+                <!-- 第 4 列：請假起迄日期（跨 2 列）＋ 檢附證明文件 -->
+                <tr style="height: 9%;">
+                  <td rowspan="2" class="text-center font-medium whitespace-nowrap">請假起迄日期</td>
+                  <td colspan="4" rowspan="2" class="px-2.5 text-[12px] leading-relaxed whitespace-nowrap">
                     <div>自 <strong>${sROC.y}</strong> 年 <strong>${sROC.m}</strong> 月 <strong>${sROC.d}</strong> 日 ${formatPeriodText(state.startPeriod)}起</div>
-                    <div class="mt-1">至 <strong>${eROC.y}</strong> 年 <strong>${eROC.m}</strong> 月 <strong>${eROC.d}</strong> 日 ${formatPeriodText(state.endPeriod)}止</div>
+                    <div class="mt-0.5">至 <strong>${eROC.y}</strong> 年 <strong>${eROC.m}</strong> 月 <strong>${eROC.d}</strong> 日 ${formatPeriodText(state.endPeriod)}止</div>
                   </td>
-                  <td class="px-2 py-1 align-top text-[11.5px]">
-                    <div class="border-b border-dotted border-gray-500 pb-0.5 mb-1">
-                      檢附證明：<span class="font-semibold">${escapeHTML(state.proofDoc)}</span>
-                    </div>
-                    <div class="pt-0.5">家長簽名：</div>
-                  </td>
+                  <td class="text-center truncate">${proofDisplay}</td>
                 </tr>
 
-                <!-- 第 4 列：請假節數 -->
-                <tr>
-                  <td class="text-center font-semibold">請假節數</td>
-                  <td colspan="3" class="px-2.5 text-[12.5px]">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span>升旗：<strong>${escapeHTML(state.flagCount)}</strong></span>
-                      <span>上課節數：<strong>${escapeHTML(state.classPeriods)}</strong></span>
-                      <span>午休：<strong>${escapeHTML(state.noonCount)}</strong></span>
-                      <span>共計 <strong>${escapeHTML(state.totalDays)}</strong> 天 <strong>${escapeHTML(state.totalPeriods)}</strong> 節</span>
-                    </div>
+                <!-- 第 5 列：家長簽名標題 -->
+                <tr style="height: 8%;">
+                  <td class="text-center font-medium tracking-widest whitespace-nowrap">家長簽名</td>
+                </tr>
+
+                <!-- 第 6 列：請假節數標題列 ＋ 共計天節（跨 2 列）＋ 家長簽名空白格（跨 2 列） -->
+                <tr style="height: 8%;">
+                  <td rowspan="2" class="text-center font-medium whitespace-nowrap">請假節數</td>
+                  <td class="text-center font-medium text-[11.5px] whitespace-nowrap">上課節數</td>
+                  <td class="text-center font-medium text-[11.5px] whitespace-nowrap">升旗</td>
+                  <td class="text-center font-medium text-[11.5px] whitespace-nowrap">午休</td>
+                  <td rowspan="2" class="text-center text-[12px] whitespace-nowrap">
+                    共計 <strong>${escapeHTML(state.totalDays)}</strong> 天 <strong>${escapeHTML(state.totalPeriods)}</strong> 節
                   </td>
+                  <td rowspan="2"></td>
                 </tr>
 
-                <!-- 第 5 列：核准簽章欄 -->
-                <tr style="height: 44px;">
-                  <td class="text-center font-semibold align-top pt-1 text-[11.5px]">登錄者</td>
-                  <td class="text-center align-top pt-1 text-[11px] ${approveTeacher}">導師 (1日以內)</td>
-                  <td class="text-center align-top pt-1 text-[11px] ${approveChief}">生活輔導組長 (2日含以上)</td>
-                  <td class="text-center align-top pt-1 text-[11px] ${approveDirector}">學務主任 (3日以上)</td>
+                <!-- 第 7 列：請假節數數值列 -->
+                <tr style="height: 9%;">
+                  <td class="text-center font-bold text-[12.5px]">${escapeHTML(state.classPeriods)}</td>
+                  <td class="text-center font-bold text-[12.5px]">${escapeHTML(state.flagCount)}</td>
+                  <td class="text-center font-bold text-[12.5px]">${escapeHTML(state.noonCount)}</td>
                 </tr>
 
-                <!-- 第 6 列：填寫日期 -->
-                <tr>
-                  <td colspan="4" class="text-right px-4 py-0.5 text-[12px] tracking-wider">
-                    中華民國 <strong>${fROC.y}</strong> 年 <strong>${fROC.m}</strong> 月 <strong>${fROC.d}</strong> 日填寫
+                <!-- 第 8 列：核准層級標題列 -->
+                <tr style="height: 9%;">
+                  <td class="text-center font-medium whitespace-nowrap">登錄者</td>
+                  <td colspan="2" class="text-center whitespace-nowrap ${approveTeacher}">導師<span class="text-[10px]">（1日以內）</span></td>
+                  <td colspan="2" class="text-center whitespace-nowrap ${approveChief}">生活輔導組長<span class="text-[9.5px]">（2日含以上）</span></td>
+                  <td class="text-center whitespace-nowrap ${approveDirector}">學務主任<span class="text-[10px]">（3日以上）</span></td>
+                </tr>
+
+                <!-- 第 9 列：核准蓋章空白列 -->
+                <tr style="height: 18%;">
+                  <td></td>
+                  <td colspan="2" class="${approveTeacher}"></td>
+                  <td colspan="2" class="${approveChief}"></td>
+                  <td class="${approveDirector}"></td>
+                </tr>
+
+                <!-- 第 10 列：填寫日期列 -->
+                <tr style="height: 10%;">
+                  <td colspan="6" class="text-center text-[12.5px] tracking-widest whitespace-nowrap">
+                    中華民國　<strong>${fROC.y}</strong>　年　<strong>${fROC.m}</strong>　月　<strong>${fROC.d}</strong>　日填寫
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <!-- 第三聯右側留存說明欄 -->
-          ${slip.rightLabel ? `<div class="vertical-label vertical-label-right text-[10px]">${slip.rightLabel}</div>` : ''}
+          <!-- 右側留存說明欄（第一、二聯保留等寬空白，確保三聯表格右邊界完全對齊） -->
+          <div class="vertical-label vertical-label-right vertical-label-sm">
+            ${slip.rightLabel || ''}
+          </div>
         </div>
         ${index < slips.length - 1 ? '<div class="cut-line"></div>' : ''}
       `).join('');
@@ -2118,6 +2225,11 @@
       populateClassAndSeatOptions();
       loadFormStateFromStorage();
       loadRosterFromStorage();
+
+      // 確保初始部別在已啟用部別清單內
+      if (!schoolSettings.enabledDivisions.includes(state.division)) {
+        state.division = schoolSettings.enabledDivisions[0] || 'high';
+      }
 
       if (!state.startDate) state.startDate = todayStr;
       if (!state.endDate) state.endDate = todayStr;
