@@ -1,200 +1,222 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>學生紙本假單產生器</title>
-  <!-- Tailwind CSS -->
+  <title>紙本假單產生器</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Noto Sans TC & Noto Serif TC (適合公文表格列印) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     body {
       font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
     }
 
-    /* 公文表格字體與樣式 */
+    /* 公文印刷字體 */
     .official-doc {
-      font-family: 'Noto Serif TC', 'DFKai-SB', '標楷體', serif;
-      color: #000;
+      font-family: 'DFKai-SB', 'BiauKai', '標楷體', 'Noto Serif TC', serif;
+      color: #000000;
     }
 
+    /* A4 滿版紙張容器 */
+    .a4-sheet {
+      width: 210mm;
+      height: 297mm;
+      padding: 9mm 11mm;
+      background: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    /* 單一聯單容器（平均延展填滿 A4 高度） */
+    .slip-container {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    /* 聯單間緊湊裁切虛線 */
+    .cut-line {
+      border-top: 1px dashed #64748b;
+      margin: 4px 0;
+      position: relative;
+      height: 0;
+      flex-shrink: 0;
+    }
+
+    .cut-line::after {
+      content: '✂ 沿此虛線裁切';
+      position: absolute;
+      right: 6px;
+      top: -8px;
+      background: #ffffff;
+      padding: 0 6px;
+      font-size: 9px;
+      color: #64748b;
+      font-family: 'Noto Sans TC', sans-serif;
+      letter-spacing: 0.05em;
+    }
+
+    /* 直書用途欄 */
+    .vertical-label {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 11px;
+      line-height: 1.15;
+      letter-spacing: 0.08em;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .vertical-label-left {
+      width: 26px;
+    }
+
+    .vertical-label-right {
+      width: 24px;
+    }
+
+    /* 公文表格樣式 */
     .official-table {
       width: 100%;
       height: 100%;
       flex: 1;
       border-collapse: collapse;
       table-layout: fixed;
+      font-size: 12.5px;
+      line-height: 1.25;
     }
 
     .official-table td,
     .official-table th {
-      border: 1px solid #000;
-      padding: 3px 7px;
+      border: 1px solid #000000;
+      padding: 2px 6px;
       vertical-align: middle;
-      line-height: 1.3;
-      font-size: 12.5px;
       word-break: break-word;
     }
 
-    .vertical-text {
-      writing-mode: vertical-rl;
-      text-orientation: upright;
-      letter-spacing: 0.5px;
+    /* 螢幕預覽時的核准層級提示高亮 */
+    .approval-active {
+      background-color: #fef3c7;
+      box-shadow: inset 0 0 0 1.5px #d97706;
     }
 
-    .cut-line {
-      border-bottom: 1px dashed #666;
-      position: relative;
-      height: 0;
-      margin: 4px 0;
-      flex-shrink: 0;
-    }
-    .cut-line::after {
-      content: '✂ 沿此虛線裁切';
-      position: absolute;
-      right: 10px;
-      top: -8px;
-      background: #fff;
-      padding: 0 5px;
-      font-size: 9.5px;
-      line-height: 1.2;
-      color: #555;
-      font-family: 'Noto Sans TC', sans-serif;
+    /* 預覽縮放外層（讓窄螢幕可水平滾動或舒適檢視） */
+    .preview-scroll-wrapper {
+      overflow-x: auto;
+      padding-bottom: 24px;
     }
 
-    /* A4 紙張預覽容器（滿版垂直延展） */
-    .a4-sheet {
-      width: 210mm;
-      height: 297mm;
-      min-height: 297mm;
-      max-height: 297mm;
-      background: #ffffff;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-      padding: 9mm 11mm;
-      margin: 0 auto;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
+    /* 捲軸微調 */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
     }
 
-    /* 單聯垂直彈性容器 */
-    .slip-container {
-      flex: 1 1 0;
-      min-height: 0;
-      display: flex;
-      align-items: stretch;
-      gap: 6px;
-    }
-
-    /* 核准層級高亮框 */
-    .approver-active {
-      outline: 2px solid #000;
-      outline-offset: -1px;
-      font-weight: 700;
-      background-color: rgba(0, 0, 0, 0.04);
-    }
-
-    /* 列印專用樣式 */
+    /* 列印專用設定 */
     @media print {
       @page {
         size: A4 portrait;
         margin: 0;
       }
-      body {
-        background: #fff !important;
+
+      html, body {
+        background: #ffffff !important;
         margin: 0 !important;
         padding: 0 !important;
+        width: 210mm !important;
+        height: auto !important;
       }
+
       .no-print {
         display: none !important;
       }
-      .print-area {
-        width: 100% !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        overflow: visible !important;
-        background: #fff !important;
+
+      main, #previewSection, .preview-scroll-wrapper {
         display: block !important;
-      }
-      .a4-wrapper {
-        transform: none !important;
         width: 100% !important;
+        max-width: none !important;
         margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
       }
+
       .a4-sheet {
-        width: 210mm !important;
-        height: 297mm !important;
-        min-height: 297mm !important;
-        max-height: 297mm !important;
         box-shadow: none !important;
         margin: 0 !important;
+        width: 210mm !important;
+        height: 297mm !important;
         padding: 9mm 11mm !important;
-        page-break-after: always;
-        break-after: page;
+        page-break-inside: avoid;
       }
-      .a4-sheet:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-      .approver-active {
-        background-color: transparent !important;
-        outline: 1.8px solid #000 !important;
-      }
-    }
 
-    /* 自訂捲軸 */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #f1f5f9;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
+      #threePartSheet.has-next-page {
+        page-break-after: always;
+      }
+
+      .approval-active {
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col">
 
   <!-- 頂部導覽列（列印時隱藏） -->
   <header class="no-print bg-indigo-900 text-white shadow-md sticky top-0 z-30">
     <div class="max-w-screen-2xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-amber-400 text-indigo-950 flex items-center justify-center font-bold text-lg shadow-inner">
+        <div id="headerSchoolBadge" class="w-9 h-9 rounded-xl bg-amber-400 text-indigo-950 flex items-center justify-center font-bold text-lg shadow-inner shrink-0">
           麥
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-wide leading-tight">學生紙本假單產生器</h1>
-          <p class="text-xs text-indigo-200 hidden sm:block">左側點選快速填寫，右側三聯單自動同步補齊並支援 A4 一鍵列印</p>
+          <h1 id="headerSchoolTitle" class="text-base sm:text-lg font-bold tracking-wide leading-tight">學生紙本假單產生器</h1>
+          <p class="text-xs text-indigo-200 hidden sm:block">左側點選快速填寫，右側三聯單自動同步補齊並支援 A4 滿版列印</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex flex-wrap items-center gap-2">
         <!-- 行動裝置切換預覽按鈕 -->
-        <button id="mobileToggleBtn" type="button" class="lg:hidden px-3 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-xs font-medium flex items-center gap-1.5 transition">
-          <span id="mobileToggleText">預覽請假單</span>
+        <button type="button" id="mobileToggleBtn" onclick="toggleMobileView()" class="lg:hidden px-3 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-semibold transition cursor-pointer">
+          切換預覽
         </button>
 
-        <!-- Undo / Redo 復原與重做按鈕組 -->
-        <div class="flex items-center bg-indigo-950/60 p-1 rounded-xl border border-indigo-700/70">
-          <button id="undoBtn" type="button" onclick="undo()" disabled title="復原上一步 (Ctrl+Z)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-800 text-indigo-100">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+        <!-- 復原 / 重做按鈕 -->
+        <div class="flex items-center bg-indigo-950/60 rounded-xl p-0.5 border border-indigo-700/70">
+          <button type="button" id="undoBtn" onclick="undo()" disabled title="復原 (Ctrl+Z)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-100 hover:bg-indigo-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
             <span class="hidden sm:inline">復原</span>
             <span id="undoCountBadge" class="text-[10px] bg-indigo-800 px-1.5 py-0.2 rounded-full">0</span>
           </button>
           <div class="w-px h-4 bg-indigo-700/70 mx-0.5"></div>
-          <button id="redoBtn" type="button" onclick="redo()" disabled title="重做下一步 (Ctrl+Y / Ctrl+Shift+Z)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-indigo-800 text-indigo-100">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3"/></svg>
+          <button type="button" id="redoBtn" onclick="redo()" disabled title="重做 (Ctrl+Y)" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-100 hover:bg-indigo-800 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
             <span class="hidden sm:inline">重做</span>
             <span id="redoCountBadge" class="text-[10px] bg-indigo-800 px-1.5 py-0.2 rounded-full">0</span>
           </button>
@@ -202,541 +224,590 @@
 
         <!-- 班級名冊管理按鈕 -->
         <button type="button" onclick="openRosterModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           <span class="hidden md:inline">班級名冊管理</span>
           <span class="md:hidden">名冊</span>
           <span id="rosterCountTopBadge" class="text-[11px] bg-emerald-800/80 px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+
+        <!-- 學校設定按鈕 -->
+        <button type="button" onclick="openSettingsModal()" title="設定學校名稱" class="px-3 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-indigo-100 text-xs sm:text-sm font-medium transition border border-indigo-700 flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+          </svg>
+          <span class="hidden sm:inline">設定</span>
+        </button>
+
+        <!-- 使用說明按鈕 (?) -->
+        <button type="button" onclick="openHelpModal()" title="系統使用說明" aria-label="系統使用說明" class="w-9 h-9 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-amber-300 text-sm font-bold transition border border-indigo-700 flex items-center justify-center cursor-pointer">
+          ?
         </button>
 
         <button type="button" onclick="resetForm()" class="px-3 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-indigo-100 text-xs sm:text-sm font-medium transition border border-indigo-700 cursor-pointer">
           清空表單
         </button>
 
-        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
-          </svg>
+        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 text-xs sm:text-sm font-bold shadow-sm flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
           列印 / 另存 PDF
         </button>
       </div>
     </div>
   </header>
 
-  <!-- 主內容雙欄容器 -->
-  <main class="flex-1 flex flex-col lg:flex-row max-w-screen-2xl w-full mx-auto">
+  <!-- 主內容區：左側操作表單 + 右側 A4 即時預覽 -->
+  <main class="flex-1 max-w-screen-2xl w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-    <!-- 左側操作與填寫區（列印時隱藏） -->
-    <section id="controlPanel" class="no-print w-full lg:w-[460px] xl:w-[500px] shrink-0 bg-white border-r border-slate-200 p-4 sm:p-5 space-y-5 overflow-y-auto lg:h-[calc(100vh-60px)]">
+    <!-- 左側：智慧填寫面板 -->
+    <section id="editorSection" class="no-print lg:col-span-5 xl:col-span-4 space-y-4">
 
-      <!-- 班級名冊快選區 -->
-      <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-            班級名冊快選（點選一鍵帶入）
-          </span>
-          <button type="button" onclick="openRosterModal()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer">
-            + 快貼 / 匯入名冊
+      <!-- 卡片 0：班級名冊三階段快選 -->
+      <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">名</span>
+            <h2 class="text-sm font-bold text-emerald-950">班級名冊快選（三階段連動）</h2>
+          </div>
+          <button type="button" onclick="openRosterModal()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline cursor-pointer">
+            快貼 / 匯入名冊
           </button>
         </div>
 
-        <div id="rosterEmptyHint" class="text-xs text-emerald-800/80 bg-white/80 rounded-xl p-2.5 border border-emerald-100 flex items-center justify-between gap-2">
-          <span>尚未匯入班級名冊，可從 Excel 複製貼上全班或全校資料。</span>
-          <button type="button" onclick="openRosterModal()" class="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-500 transition">立即匯入</button>
+        <!-- 尚未匯入名冊時的引導 -->
+        <div id="rosterEmptyHint" class="bg-white/90 rounded-xl border border-dashed border-emerald-300 p-3 text-center space-y-2">
+          <p class="text-xs text-slate-600">尚未匯入班級名冊。可從 Excel 直接複製貼上或下載 CSV 範本匯入，之後即可三階段快速點選學生！</p>
+          <button type="button" onclick="openRosterModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
+            ＋ 立即快貼或匯入班級名冊
+          </button>
         </div>
 
-        <div id="rosterQuickSelectorBox" class="hidden space-y-2.5">
-          <!-- 三階段連動下拉式選單：第一階段（部別/年級） -> 第二階段（班級） -> 第三階段（學生） -->
-          <div class="grid grid-cols-3 gap-2">
+        <!-- 已匯入名冊時的三階段下拉選單 + 跨班搜尋 -->
+        <div id="rosterQuickSelectArea" class="hidden space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
-              <label for="cascadeGradeSelect" class="block text-[11px] font-bold text-emerald-800 mb-1">① 部別 / 年級</label>
-              <select id="cascadeGradeSelect" onchange="onCascadeGradeChange()" class="w-full rounded-xl border border-emerald-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none">
-                <!-- 由 JS 動態產生 -->
-              </select>
+              <label for="cascadeGradeSelect" class="block text-[11px] font-semibold text-emerald-900 mb-1">① 部別 / 年級</label>
+              <select id="cascadeGradeSelect" onchange="onCascadeGradeChange()" class="w-full rounded-xl border border-emerald-300 bg-white px-2.5 py-2 text-xs font-medium focus:border-emerald-500 focus:outline-none"></select>
             </div>
             <div>
-              <label for="cascadeClassSelect" class="block text-[11px] font-bold text-emerald-800 mb-1">② 班級</label>
-              <select id="cascadeClassSelect" onchange="onCascadeClassChange()" class="w-full rounded-xl border border-emerald-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 focus:border-emerald-600 focus:outline-none">
-                <!-- 由 JS 動態產生 -->
-              </select>
+              <label for="cascadeClassSelect" class="block text-[11px] font-semibold text-emerald-900 mb-1">② 班級</label>
+              <select id="cascadeClassSelect" onchange="onCascadeClassChange()" class="w-full rounded-xl border border-emerald-300 bg-white px-2.5 py-2 text-xs font-medium focus:border-emerald-500 focus:outline-none"></select>
             </div>
             <div>
-              <label for="cascadeStudentSelect" class="block text-[11px] font-bold text-emerald-800 mb-1">③ 座號 / 姓名</label>
-              <select id="cascadeStudentSelect" onchange="onCascadeStudentSelect()" class="w-full rounded-xl border-2 border-emerald-500 bg-emerald-50/40 px-2 py-2 text-xs font-bold text-emerald-950 focus:border-emerald-600 focus:outline-none">
-                <!-- 由 JS 動態產生 -->
-              </select>
+              <label for="cascadeStudentSelect" class="block text-[11px] font-semibold text-emerald-900 mb-1">③ 座號 / 姓名</label>
+              <select id="cascadeStudentSelect" onchange="onCascadeStudentChange()" class="w-full rounded-xl border border-emerald-300 bg-white px-2.5 py-2 text-xs font-semibold text-emerald-950 focus:border-emerald-500 focus:outline-none"></select>
             </div>
           </div>
 
-          <!-- 輔助：跨班關鍵字快速定位（自動連動三階段選單） -->
+          <!-- 跨班級關鍵字快搜 -->
           <div class="relative">
-            <input id="rosterSearchInput" type="text" placeholder="或直接輸入姓名 / 座號 / 學號跨班搜尋帶入..." oninput="onCascadeQuickSearch()" class="w-full rounded-xl border border-emerald-200 bg-white/90 pl-7 pr-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none" />
-            <svg class="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
-            <div id="cascadeSearchDropdown" class="hidden mt-1 max-h-36 overflow-y-auto rounded-xl border border-emerald-300 bg-white shadow-lg divide-y divide-slate-100">
-              <!-- 搜尋結果由 JS 動態渲染 -->
-            </div>
+            <input id="rosterQuickSearch" type="text" oninput="renderQuickSearchResults()" placeholder="🔍 跨班快搜：輸入姓名、座號或學號..." class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
+            <div id="quickSearchDropdown" class="hidden mt-1.5 max-h-40 overflow-y-auto bg-white rounded-xl border border-emerald-200 shadow-md divide-y divide-slate-100"></div>
           </div>
         </div>
       </div>
 
-      <!-- 快速操作列 -->
-      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-            一鍵快速設定時間
-          </span>
-          <span id="autoSaveBadge" class="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            自動儲存已開啟
-          </span>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <button type="button" onclick="applyQuickPreset('todayFull')" class="p-2.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition text-center shadow-sm">
-            今日全天請假
-          </button>
-          <button type="button" onclick="applyQuickPreset('todayMorning')" class="p-2.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition text-center shadow-sm">
-            今日上午 (1~4節)
-          </button>
-          <button type="button" onclick="applyQuickPreset('todayAfternoon')" class="col-span-2 sm:col-span-1 p-2.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition text-center shadow-sm">
-            今日下午 (5~8節)
-          </button>
-        </div>
-      </div>
-
-      <!-- 1. 學生基本資料 -->
-      <div class="space-y-3.5 border-b border-slate-100 pb-5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-xs flex items-center justify-center font-bold">1</span>
-            學生基本資料（點選切換）
-          </h2>
-          <span class="text-[11px] text-slate-400">變更自動記錄至本地</span>
+      <!-- 卡片 1：學生基本資料 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+          <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+          <h2 class="text-sm font-bold text-slate-800">學生基本資料</h2>
         </div>
 
         <!-- 部別切換 -->
         <div>
           <label class="block text-xs font-medium text-slate-500 mb-1.5">部別</label>
-          <div class="grid grid-cols-2 gap-2" id="divisionGroup">
-            <button type="button" data-division="high" onclick="setDivision('high')" class="division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition">
+          <div class="grid grid-cols-3 gap-2" id="divisionGroup">
+            <button type="button" data-division="high" onclick="setDivision('high')" class="division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer">
               ☑ 高中部
             </button>
-            <button type="button" data-division="junior" onclick="setDivision('junior')" class="division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
+            <button type="button" data-division="junior" onclick="setDivision('junior')" class="division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">
               ☐ 國中部
+            </button>
+            <button type="button" data-division="elementary" onclick="setDivision('elementary')" class="division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">
+              ☐ 國小部
             </button>
           </div>
         </div>
 
-        <!-- 年級、班級、座號點選 -->
+        <!-- 年級、班級、座號 -->
         <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label for="gradeSelect" class="block text-xs font-medium text-slate-500 mb-1">年級</label>
-            <select id="gradeSelect" onchange="handleFormChange()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-              <!-- 由 JS 動態產生 -->
-            </select>
+            <select id="gradeSelect" onchange="state.grade = this.value; updateAll(true);" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"></select>
           </div>
           <div>
             <label for="classSelect" class="block text-xs font-medium text-slate-500 mb-1">班級</label>
-            <select id="classSelect" onchange="handleFormChange()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-              <!-- 由 JS 動態產生 -->
-            </select>
+            <select id="classSelect" onchange="state.classNum = this.value; updateAll(true);" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"></select>
           </div>
           <div>
             <label for="seatSelect" class="block text-xs font-medium text-slate-500 mb-1">座號</label>
-            <select id="seatSelect" onchange="handleFormChange()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-              <!-- 由 JS 動態產生 -->
+            <select id="seatSelect" onchange="state.seatNum = this.value; updateAll(true);" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"></select>
+          </div>
+        </div>
+
+        <!-- 學號、姓名 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="studentIdInput" class="block text-xs font-medium text-slate-500 mb-1">學號</label>
+            <input id="studentIdInput" type="text" oninput="state.studentId = this.value; updateAll(false, true);" placeholder="例：113001" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="studentNameInput" class="block text-xs font-medium text-slate-500 mb-1">學生姓名</label>
+            <input id="studentNameInput" type="text" oninput="state.studentName = this.value; updateAll(false, true);" placeholder="請輸入姓名" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:border-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 卡片 2：請假事由與證明文件 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+        <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+          <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+          <h2 class="text-sm font-bold text-slate-800">請假事由與檢附證明</h2>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2" id="reasonGroup">
+          <button type="button" data-reason="事假" onclick="setReason('事假')" class="reason-btn p-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer">事假</button>
+          <button type="button" data-reason="病假" onclick="setReason('病假')" class="reason-btn p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">病假</button>
+          <button type="button" data-reason="喪假" onclick="setReason('喪假')" class="reason-btn p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">喪假</button>
+          <button type="button" data-reason="其他" onclick="setReason('其他')" class="reason-btn p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer">其他</button>
+        </div>
+
+        <div id="otherReasonWrapper" class="hidden">
+          <label for="otherReasonInput" class="block text-xs font-medium text-slate-500 mb-1">其他假別說明（如：公假、生理假）</label>
+          <input id="otherReasonInput" type="text" oninput="state.otherReason = this.value; updateAll(false, true);" placeholder="請輸入假別名稱" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+        </div>
+
+        <!-- 檢附證明文件快選 -->
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1.5">檢附證明文件（點擊快選或自填）</label>
+          <div class="flex flex-wrap gap-1.5 mb-2">
+            <button type="button" onclick="setProof('家長簽章')" class="proof-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-800 text-xs font-medium text-slate-700 transition cursor-pointer">家長簽章</button>
+            <button type="button" onclick="setProof('醫師診斷證明')" class="proof-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-800 text-xs font-medium text-slate-700 transition cursor-pointer">醫師診斷證明</button>
+            <button type="button" onclick="setProof('就醫收據/藥袋')" class="proof-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-800 text-xs font-medium text-slate-700 transition cursor-pointer">就醫收據/藥袋</button>
+            <button type="button" onclick="setProof('訃聞/喪假證明')" class="proof-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-800 text-xs font-medium text-slate-700 transition cursor-pointer">訃聞/喪假證明</button>
+            <button type="button" onclick="setProof('')" class="proof-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-xs font-medium text-slate-500 transition cursor-pointer">留白</button>
+          </div>
+          <input id="proofInput" type="text" oninput="state.proofDoc = this.value; updateAll(false, true);" placeholder="例：家長簽章、醫師診斷證明" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+        </div>
+      </div>
+
+      <!-- 卡片 3：請假起迄時間與節數 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3.5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+            <h2 class="text-sm font-bold text-slate-800">請假起迄日期與節數</h2>
+          </div>
+          <span class="text-[11px] text-indigo-600 font-semibold">自動換算民國年</span>
+        </div>
+
+        <!-- 一鍵快速套用 -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" onclick="applyQuickPreset('todayFull')" class="px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition cursor-pointer">今日全天</button>
+          <button type="button" onclick="applyQuickPreset('todayAM')" class="px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition cursor-pointer">今日上午</button>
+          <button type="button" onclick="applyQuickPreset('todayPM')" class="px-2 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition cursor-pointer">今日下午</button>
+          <button type="button" onclick="applyQuickPreset('tomorrowFull')" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition cursor-pointer">明日全天</button>
+        </div>
+
+        <!-- 起始日期與節次 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="startDateInput" class="block text-xs font-medium text-slate-500 mb-1">起始日期</label>
+            <input id="startDateInput" type="date" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="startPeriodSelect" class="block text-xs font-medium text-slate-500 mb-1">起始節次</label>
+            <select id="startPeriodSelect" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+              <option value="flag">升旗 (早自習)</option>
+              <option value="1" selected>上午第 1 節</option>
+              <option value="2">上午第 2 節</option>
+              <option value="3">上午第 3 節</option>
+              <option value="4">上午第 4 節</option>
+              <option value="noon">午休</option>
+              <option value="5">下午第 5 節</option>
+              <option value="6">下午第 6 節</option>
+              <option value="7">下午第 7 節</option>
+              <option value="8">下午第 8 節</option>
             </select>
           </div>
         </div>
 
-        <!-- 學號與姓名 -->
+        <!-- 結束日期與節次 -->
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label for="studentIdInput" class="block text-xs font-medium text-slate-500 mb-1">學號</label>
-            <input id="studentIdInput" type="text" placeholder="例如：113001" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
+            <label for="endDateInput" class="block text-xs font-medium text-slate-500 mb-1">結束日期</label>
+            <input id="endDateInput" type="date" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
           </div>
           <div>
-            <label for="studentNameInput" class="block text-xs font-medium text-slate-500 mb-1">姓名</label>
-            <input id="studentNameInput" type="text" placeholder="請輸入學生姓名" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. 請假事由 -->
-      <div class="space-y-3 border-b border-slate-100 pb-5">
-        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-          <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-xs flex items-center justify-center font-bold">2</span>
-          請假事由（點選假別）
-        </h2>
-
-        <div class="grid grid-cols-4 gap-2" id="reasonGroup">
-          <button type="button" data-reason="事假" onclick="setReason('事假')" class="reason-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition">
-            事假
-          </button>
-          <button type="button" data-reason="病假" onclick="setReason('病假')" class="reason-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-            病假
-          </button>
-          <button type="button" data-reason="喪假" onclick="setReason('喪假')" class="reason-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-            喪假
-          </button>
-          <button type="button" data-reason="其他" onclick="setReason('其他')" class="reason-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition">
-            其他
-          </button>
-        </div>
-
-        <div id="otherReasonWrapper" class="hidden">
-          <label for="otherReasonInput" class="block text-xs font-medium text-slate-500 mb-1">「其他」假別具體說明（例如：公假、生理假、產前假等）</label>
-          <input id="otherReasonInput" type="text" placeholder="請輸入假別名稱或事由" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
-        </div>
-      </div>
-
-      <!-- 3. 請假起迄日期與節次 -->
-      <div class="space-y-3.5 border-b border-slate-100 pb-5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-            <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-xs flex items-center justify-center font-bold">3</span>
-            請假起迄時間與節數
-          </h2>
-          <button type="button" onclick="recalcAndCommit()" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition">
-            重新自動計算節數
-          </button>
-        </div>
-
-        <!-- 起始時間 -->
-        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-          <div class="text-xs font-bold text-slate-600">起始時間（自）</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="startDate" type="date" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none" />
-            <div class="grid grid-cols-2 gap-1.5">
-              <select id="startMeridiem" onchange="onDateOrPeriodChange()" class="rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-                <option value="上">上午</option>
-                <option value="下">下午</option>
-              </select>
-              <select id="startPeriod" onchange="onDateOrPeriodChange()" class="rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-                <option value="1">第 1 節</option>
-                <option value="2">第 2 節</option>
-                <option value="3">第 3 節</option>
-                <option value="4">第 4 節</option>
-                <option value="5">第 5 節</option>
-                <option value="6">第 6 節</option>
-                <option value="7">第 7 節</option>
-                <option value="8">第 8 節</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- 結束時間 -->
-        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-          <div class="text-xs font-bold text-slate-600">結束時間（至）</div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input id="endDate" type="date" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none" />
-            <div class="grid grid-cols-2 gap-1.5">
-              <select id="endMeridiem" onchange="onDateOrPeriodChange()" class="rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-                <option value="上">上午</option>
-                <option value="下" selected>下午</option>
-              </select>
-              <select id="endPeriod" onchange="onDateOrPeriodChange()" class="rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none">
-                <option value="1">第 1 節</option>
-                <option value="2">第 2 節</option>
-                <option value="3">第 3 節</option>
-                <option value="4">第 4 節</option>
-                <option value="5">第 5 節</option>
-                <option value="6">第 6 節</option>
-                <option value="7" selected>第 7 節</option>
-                <option value="8">第 8 節</option>
-              </select>
-            </div>
+            <label for="endPeriodSelect" class="block text-xs font-medium text-slate-500 mb-1">結束節次</label>
+            <select id="endPeriodSelect" onchange="onDateOrPeriodChange()" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none">
+              <option value="flag">升旗 (早自習)</option>
+              <option value="1">上午第 1 節</option>
+              <option value="2">上午第 2 節</option>
+              <option value="3">上午第 3 節</option>
+              <option value="4">上午第 4 節</option>
+              <option value="noon">午休</option>
+              <option value="5">下午第 5 節</option>
+              <option value="6">下午第 6 節</option>
+              <option value="7" selected>下午第 7 節</option>
+              <option value="8">下午第 8 節</option>
+            </select>
           </div>
         </div>
 
         <!-- 節數統計微調 -->
-        <div class="grid grid-cols-5 gap-1.5 pt-1">
-          <div>
-            <label for="countClass" class="block text-[11px] font-medium text-slate-500 mb-1 text-center">上課節數</label>
-            <input id="countClass" type="number" min="0" value="7" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-1.5 py-1.5 text-sm text-center font-semibold focus:border-indigo-500 focus:outline-none" />
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">節數與天數統計（自動計算，可手動微調）</span>
+            <button type="button" onclick="autoCalculateDuration(); updateAll(true);" class="text-[11px] text-indigo-600 hover:underline font-semibold cursor-pointer">重新計算</button>
           </div>
-          <div>
-            <label for="countFlag" class="block text-[11px] font-medium text-slate-500 mb-1 text-center">升旗</label>
-            <input id="countFlag" type="number" min="0" value="1" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-1.5 py-1.5 text-sm text-center font-semibold focus:border-indigo-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="countNap" class="block text-[11px] font-medium text-slate-500 mb-1 text-center">午休</label>
-            <input id="countNap" type="number" min="0" value="1" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-1.5 py-1.5 text-sm text-center font-semibold focus:border-indigo-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="totalDays" class="block text-[11px] font-bold text-indigo-700 mb-1 text-center">共計天</label>
-            <input id="totalDays" type="number" min="0" step="0.5" value="1" oninput="handleTextTyping()" class="w-full rounded-xl border-2 border-indigo-200 bg-indigo-50/50 px-1.5 py-1.5 text-sm text-center font-bold text-indigo-900 focus:border-indigo-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="totalPeriods" class="block text-[11px] font-bold text-indigo-700 mb-1 text-center">共計節</label>
-            <input id="totalPeriods" type="number" min="0" value="7" oninput="handleTextTyping()" class="w-full rounded-xl border-2 border-indigo-200 bg-indigo-50/50 px-1.5 py-1.5 text-sm text-center font-bold text-indigo-900 focus:border-indigo-500 focus:outline-none" />
+          <div class="grid grid-cols-5 gap-1.5 text-center">
+            <div>
+              <label for="flagCountInput" class="block text-[11px] text-slate-500 mb-0.5">升旗</label>
+              <input id="flagCountInput" type="number" min="0" oninput="state.flagCount = this.value; updateAll(false, true);" class="w-full rounded-lg border border-slate-300 bg-white px-1 py-1.5 text-center text-xs font-bold" />
+            </div>
+            <div>
+              <label for="classPeriodsInput" class="block text-[11px] text-slate-500 mb-0.5">上課節數</label>
+              <input id="classPeriodsInput" type="number" min="0" oninput="state.classPeriods = this.value; updateAll(false, true);" class="w-full rounded-lg border border-slate-300 bg-white px-1 py-1.5 text-center text-xs font-bold" />
+            </div>
+            <div>
+              <label for="noonCountInput" class="block text-[11px] text-slate-500 mb-0.5">午休</label>
+              <input id="noonCountInput" type="number" min="0" oninput="state.noonCount = this.value; updateAll(false, true);" class="w-full rounded-lg border border-slate-300 bg-white px-1 py-1.5 text-center text-xs font-bold" />
+            </div>
+            <div>
+              <label for="totalDaysInput" class="block text-[11px] text-slate-500 mb-0.5">共計天</label>
+              <input id="totalDaysInput" type="number" min="0" step="0.5" oninput="state.totalDays = this.value; updateAll(false, true);" class="w-full rounded-lg border border-indigo-300 bg-indigo-50 px-1 py-1.5 text-center text-xs font-bold text-indigo-900" />
+            </div>
+            <div>
+              <label for="totalPeriodsInput" class="block text-[11px] text-slate-500 mb-0.5">共計節</label>
+              <input id="totalPeriodsInput" type="number" min="0" oninput="state.totalPeriods = this.value; updateAll(false, true);" class="w-full rounded-lg border border-indigo-300 bg-indigo-50 px-1 py-1.5 text-center text-xs font-bold text-indigo-900" />
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 4. 檢附證明文件與填寫日期 -->
-      <div class="space-y-3.5 border-b border-slate-100 pb-5">
-        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
-          <span class="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-xs flex items-center justify-center font-bold">4</span>
-          檢附證明文件與填寫日期
-        </h2>
-
-        <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1.5">快速點選證明文件（可複選或手動修改）</label>
-          <div class="flex flex-wrap gap-1.5 mb-2">
-            <button type="button" onclick="setProof('家長簽章證明')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-medium text-slate-700 hover:text-indigo-800 transition">家長簽章證明</button>
-            <button type="button" onclick="setProof('就醫收據')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-medium text-slate-700 hover:text-indigo-800 transition">就醫收據</button>
-            <button type="button" onclick="setProof('醫師診斷證明書')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-medium text-slate-700 hover:text-indigo-800 transition">醫師診斷證明書</button>
-            <button type="button" onclick="setProof('訃聞 / 喪假證明')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-medium text-slate-700 hover:text-indigo-800 transition">訃聞 / 喪假證明</button>
-            <button type="button" onclick="setProof('公假單 / 派令')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-xs font-medium text-slate-700 hover:text-indigo-800 transition">公假單 / 派令</button>
-            <button type="button" onclick="setProof('')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-xs font-medium text-slate-500 hover:text-rose-700 transition">清除</button>
-          </div>
-          <input id="proofInput" type="text" placeholder="點選上方標籤或自行輸入證明文件名稱" oninput="handleTextTyping()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
-        </div>
-
-        <div>
-          <label for="fillDate" class="block text-xs font-medium text-slate-500 mb-1">填寫日期（自動轉民國年月日）</label>
-          <input id="fillDate" type="date" onchange="handleFormChange()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none" />
-        </div>
-      </div>
-
-      <!-- 5. 智慧規則檢核與列印選項 -->
-      <div class="space-y-3 pb-4">
-        <div id="ruleAlertBox" class="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-900 space-y-1.5">
-          <div class="font-bold flex items-center gap-1.5 text-amber-950">
-            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            <span id="approverBadgeText">核准層級判定：導師（1日以內）</span>
-          </div>
-          <p id="ruleHintText" class="leading-relaxed text-amber-800">
-            普通事假秉持事先請假為原則，不准補請；事假需有家長簽章證明。
-          </p>
-        </div>
-
-        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition">
+        <!-- 填寫日期與校規智慧提示 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
           <div>
-            <div class="text-xs font-bold text-slate-800">一併顯示 / 列印第 2 頁「學生請假規則」</div>
-            <div class="text-[11px] text-slate-500">雙面列印或需附規則說明時可開啟</div>
+            <label for="fillDateInput" class="block text-xs font-medium text-slate-500 mb-1">填寫日期</label>
+            <input id="fillDateInput" type="date" onchange="state.fillDate = this.value; updateAll(true);" class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
           </div>
-          <input id="includeRulesToggle" type="checkbox" onchange="toggleRulesPage()" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
-        </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+            <input id="showRulesToggle" type="checkbox" onchange="toggleRulesSheet(this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-xs font-semibold text-slate-700">一併列印第 2 頁請假規則</span>
+          </label>
+        </div>
+
+        <!-- 核准層級與校規提醒 -->
+        <div id="ruleReminderBox" class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900 leading-relaxed"></div>
       </div>
 
     </section>
 
-    <!-- 右側 A4 即時預覽區 -->
-    <section id="previewPanel" class="print-area flex-1 bg-slate-200/80 p-4 sm:p-6 lg:p-8 overflow-auto lg:h-[calc(100vh-60px)] flex flex-col items-center gap-6">
-
-      <!-- 預覽工具列（列印時隱藏） -->
-      <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 bg-white/90 backdrop-blur px-4 py-2.5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center gap-2 text-xs text-slate-600">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-          <span>即時同步預覽（三聯自動連動）</span>
-        </div>
+    <!-- 右側：A4 滿版即時預覽區 -->
+    <section id="previewSection" class="lg:col-span-7 xl:col-span-8">
+      <div class="no-print flex items-center justify-between mb-2.5 px-1">
         <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-500 hidden sm:inline">縮放檢視：</span>
-          <button type="button" onclick="setPreviewZoom(0.75)" class="px-2 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">75%</button>
-          <button type="button" onclick="setPreviewZoom(0.9)" class="px-2 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">90%</button>
-          <button type="button" onclick="setPreviewZoom(1)" class="px-2 py-1 text-xs rounded-lg bg-indigo-100 text-indigo-800 font-bold">100%</button>
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span class="text-xs font-bold text-slate-600">A4 滿版即時預覽（三聯單自動同步）</span>
         </div>
+        <span class="text-[11px] text-slate-400">列印時請確認縮放比例為「預設 / 100%」</span>
       </div>
 
-      <!-- A4 紙張容器（三聯單） -->
-      <div id="a4Wrapper" class="a4-wrapper origin-top transition-transform duration-200">
-        <div id="threePartSheet" class="a4-sheet official-doc">
-          <!-- 由 JavaScript 動態渲染三聯單內容，確保三聯 100% 同步 -->
-        </div>
+      <div class="preview-scroll-wrapper">
+        <!-- 第 1 頁：A4 三聯式請假單 -->
+        <div id="threePartSheet" class="a4-sheet official-doc"></div>
 
         <!-- 第 2 頁：本校學生請假規則（預設隱藏，勾選後顯示與列印） -->
         <div id="rulesSheet" class="a4-sheet official-doc hidden mt-6">
           <div class="border-2 border-black p-9 h-full flex flex-col justify-between">
             <div class="flex-1 flex flex-col justify-between">
               <div class="text-center border-b-2 border-black pb-4">
-                <h2 class="text-[26px] font-bold tracking-[0.25em]">雲林縣立麥寮高級中學</h2>
+                <h2 id="rulesSchoolTitle" class="text-[26px] font-bold tracking-[0.25em]">雲林縣立麥寮高級中學</h2>
                 <h3 class="text-[21px] font-bold tracking-[0.3em] mt-2">學生請假規則</h3>
               </div>
 
-              <ol class="flex-1 flex flex-col justify-evenly py-4 text-[16px] leading-9 list-decimal pl-7">
+              <ol class="flex-1 flex flex-col justify-evenly py-4 pl-6 list-decimal text-[16.5px] leading-relaxed tracking-wide">
                 <li>學生如遇親喪（直系血親，至多 5.0 日）、疾病及其他重大事故，並且持有證明文件者得申請給假。</li>
                 <li>請假手續必須事先辦理完成，非因特殊事故，不得由他人代理或補請假。</li>
-                <li>病假及特殊事故之補請假手續，必須於返校後 <strong>3 日內</strong>完成補請假手續，逾時不予受理；普通事假秉持事假事先請假為原則，不准補請。</li>
-                <li><strong>2 日以上之病假</strong>需具醫師診斷證明文件，事假需有家長簽章證明。</li>
+                <li>病假及特殊事故之補請假手續，必須於返校後 3 日內完成補請假手續，逾時不予受理；普通事假秉持事假事先請假為原則，不准補請。</li>
+                <li>2 日以上之病假需具醫師診斷證明文件，事假需有家長簽章證明。</li>
                 <li>請假理由及所呈證明文件，如有虛構偽造等情事，除缺席時間以曠課登記外，並依情節輕重予以處分。</li>
                 <li>請假須按照規定，填具請假單層轉核准，生活輔導組登記後，方准以離校。</li>
-                <li>請假 <strong>1.0 日內</strong>導師核准；<strong>2.0 日</strong>由生活輔導組長核准；<strong>3.0 日以上</strong>須經學務主任核准。</li>
-                <li>凡未經請假而無故缺席者以曠課論，曠課公布後若有錯誤需於 <strong>3.0 日內</strong>提出更正，逾時不再受理。</li>
+                <li>請假 1.0 日內導師核准；2.0 日由生活輔導組長核准；3.0 日以上須經學務主任核准。</li>
+                <li>凡未經請假而無故缺席者以曠課論，曠課公布後若有錯誤需於 3.0 日內提出更正，逾時不再受理。</li>
               </ol>
             </div>
 
             <div class="border-t border-black pt-3 text-xs text-gray-700 flex justify-between">
-              <span>雲林縣立麥寮高級中學 學務處生活輔導組 製</span>
+              <span id="rulesSchoolFooter">雲林縣立麥寮高級中學 學務處生活輔導組 製</span>
               <span>本頁為請假單背面說明聯</span>
             </div>
           </div>
         </div>
       </div>
-
     </section>
+
   </main>
 
-  <!-- 班級名冊管理 Modal（快貼資料 / 匯入範本 / 匯入 CSV 檔案） -->
-  <div id="rosterModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-    <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-      <!-- Modal 標題列 -->
-      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+  <!-- 學校名稱設定 Modal -->
+  <div id="settingsModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-indigo-950 text-white flex items-center justify-between">
         <div>
-          <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
-            <span>班級名冊管理（快貼資料 / 匯入範本 / 匯入檔案）</span>
-          </h3>
-          <p class="text-xs text-slate-300 mt-0.5">匯入後的名冊會獨立儲存在本機瀏覽器，不會因清空請假單而遺失</p>
+          <h3 class="text-base font-bold">系統與校名設定</h3>
+          <p class="text-xs text-indigo-200 mt-0.5">修改後將同步套用至三聯請假單、請假規則與匯入範本</p>
         </div>
-        <button type="button" onclick="closeRosterModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition">
+        <button type="button" onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-indigo-100 flex items-center justify-center transition cursor-pointer">
           ✕
         </button>
       </div>
 
-      <!-- Modal 分頁標籤 -->
-      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex gap-2">
-          <button type="button" id="tabPasteBtn" onclick="switchRosterTab('paste')" class="px-4 py-2 rounded-t-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px">
-            1. 快貼班級資料 / 匯入檔案
-          </button>
-          <button type="button" id="tabManageBtn" onclick="switchRosterTab('manage')" class="px-4 py-2 rounded-t-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900">
-            2. 檢視現有名冊 (<span id="modalRosterTotalCount">0</span> 筆)
-          </button>
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="schoolNameInput" class="block text-xs font-bold text-slate-700 mb-1.5">學校名稱（校名）</label>
+          <input id="schoolNameInput" type="text" placeholder="請輸入完整學校名稱，例如：雲林縣立麥寮國民小學" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium focus:border-indigo-500 focus:outline-none" />
+          <p class="text-[11px] text-slate-500 mt-1.5">預設為「雲林縣立麥寮高級中學」，設定值會自動儲存在本機瀏覽器。</p>
         </div>
 
-        <button type="button" onclick="downloadRosterTemplate()" class="mb-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          下載 Excel 匯入範本 (.csv)
-        </button>
-      </div>
-
-      <!-- Modal 內容區 -->
-      <div class="p-5 overflow-y-auto flex-1 space-y-4">
-        <!-- 訊息通知列 -->
-        <div id="modalToast" class="hidden rounded-xl px-4 py-2.5 text-xs font-semibold"></div>
-
-        <!-- 分頁 1：快貼與匯入 -->
-        <div id="rosterTabPaste" class="space-y-4">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- 左側：Excel 快貼輸入區 -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between">
-                <label for="pasteRosterTextarea" class="text-xs font-bold text-slate-700">直接從 Excel / 校務系統複製貼上：</label>
-                <button type="button" onclick="fillSamplePasteText()" class="text-[11px] text-indigo-600 hover:underline font-medium">填入範例資料測試</button>
-              </div>
-              <textarea id="pasteRosterTextarea" rows="8" oninput="previewPastedRoster()" placeholder="請直接選取 Excel 欄位複製並貼上於此（支援 Tab 或逗號分隔），欄位順序：&#10;部別	年級	班級	座號	學號	姓名&#10;&#10;範例：&#10;高中部	1	1	1	113001	王小明&#10;高中部	1	1	2	113002	陳美玲&#10;國中部	7	2	5	113205	林志豪" class="w-full rounded-2xl border border-slate-300 p-3 text-xs font-mono leading-relaxed focus:border-indigo-500 focus:outline-none"></textarea>
-
-              <!-- 檔案匯入區 -->
-              <div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div class="text-xs font-bold text-slate-700">或選擇 CSV / TXT 檔案匯入</div>
-                  <div class="text-[11px] text-slate-500">自動支援 UTF-8 與舊版 Excel Big5 編碼</div>
-                </div>
-                <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer shadow-2xs transition">
-                  選擇檔案...
-                  <input id="rosterFileInput" type="file" accept=".csv,.txt,.tsv" onchange="handleRosterFileUpload(event)" class="hidden" />
-                </label>
-              </div>
-            </div>
-
-            <!-- 右側：即時解析預覽區 -->
-            <div class="flex flex-col space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-700">即時解析預覽（共 <span id="parsedPreviewCount" class="text-indigo-600">0</span> 筆有效資料）</span>
-                <button type="button" onclick="clearPasteInput()" class="text-[11px] text-slate-400 hover:text-slate-600">清除貼上區</button>
-              </div>
-
-              <div class="flex-1 min-h-[210px] max-h-[270px] overflow-auto border border-slate-200 rounded-2xl bg-slate-50">
-                <table class="w-full text-left border-collapse text-xs">
-                  <thead class="bg-slate-100 text-slate-600 sticky top-0">
-                    <tr>
-                      <th class="p-2 border-b">部別</th>
-                      <th class="p-2 border-b">年班</th>
-                      <th class="p-2 border-b">座號</th>
-                      <th class="p-2 border-b">學號</th>
-                      <th class="p-2 border-b">姓名</th>
-                    </tr>
-                  </thead>
-                  <tbody id="parsedPreviewTbody" class="divide-y divide-slate-200 bg-white">
-                    <tr>
-                      <td colspan="5" class="p-6 text-center text-slate-400">貼上資料或選擇檔案後，此處將即時顯示解析結果</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- 匯入模式與確認按鈕 -->
-              <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-3 text-xs">
-                  <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                    <input type="radio" name="importMode" value="merge" checked class="accent-indigo-600" />
-                    附加合併（同班座號自動更新）
-                  </label>
-                  <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                    <input type="radio" name="importMode" value="replace" class="accent-indigo-600" />
-                    覆蓋全部現有名冊
-                  </label>
-                </div>
-
-                <button type="button" onclick="commitParsedRoster()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
-                  確認匯入至名冊
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 分頁 2：檢視與管理現有名冊 -->
-        <div id="rosterTabManage" class="hidden space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-slate-700">篩選班級：</span>
-              <select id="manageModalClassFilter" onchange="renderManageRosterTable()" class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none">
-                <option value="ALL">全部班級</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="deleteSelectedClassRoster()" id="deleteClassBtn" class="hidden px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
-                刪除此班名冊
-              </button>
-              <button type="button" onclick="clearAllRoster()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition">
-                清空全部名冊
-              </button>
-            </div>
-          </div>
-          <div class="max-h-[320px] overflow-auto border border-slate-200 rounded-2xl">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-100 text-slate-700 sticky top-0">
-                <tr>
-                  <th class="p-2.5 border-b">部別</th>
-                  <th class="p-2.5 border-b">年級</th>
-                  <th class="p-2.5 border-b">班級</th>
-                  <th class="p-2.5 border-b">座號</th>
-                  <th class="p-2.5 border-b">學號</th>
-                  <th class="p-2.5 border-b">姓名</th>
-                  <th class="p-2.5 border-b text-right">操作</th>
-                </tr>
-              </thead>
-              <tbody id="manageRosterTbody" class="divide-y divide-slate-200 bg-white">
-                <!-- 由 JS 動態渲染 -->
-              </tbody>
-            </table>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+          <button type="button" onclick="resetSchoolNameToDefault()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+            恢復預設校名
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSettingsModal()" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold transition cursor-pointer">
+              取消
+            </button>
+            <button type="button" onclick="saveSchoolSettingsFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              儲存套用
+            </button>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- 系統使用說明 Modal -->
+  <div id="helpModal" onclick="if (event.target === this) closeHelpModal()" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-2xl max-h-[88vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-indigo-950 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-xl bg-amber-400 text-indigo-950 font-bold text-sm flex items-center justify-center">?</span>
+          <div>
+            <h3 class="text-base font-bold">系統使用說明</h3>
+            <p class="text-xs text-indigo-200 mt-0.5">快速上手學生請假單填寫、名冊匯入與 A4 滿版列印</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeHelpModal()" class="w-8 h-8 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-indigo-100 flex items-center justify-center transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <!-- 1. 快速填寫與三聯單同步 -->
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-1.5">
+          <h4 class="font-bold text-indigo-900 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-indigo-600 text-white text-xs flex items-center justify-center">1</span>
+            左側點選填寫，右側三聯單自動同步
+          </h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li>在左側依序點選部別、班級、假別與起迄節次，右側「學務處登記聯」、「導師自存聯」及「學生外出／留存聯」會即時同步更新。</li>
+            <li>選擇日期後自動換算<strong>民國年</strong>並排除週末計算上課節數、升旗與午休，且可手動微調數值。</li>
+            <li>系統會依請假天數自動高亮對應的<strong>核准層級</strong>（1 日內導師／2 日生輔組長／3 日以上學務主任）並提示相關校規。</li>
+          </ul>
+        </div>
+
+        <!-- 2. 班級名冊快貼與匯入 -->
+        <div class="bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200 space-y-1.5">
+          <h4 class="font-bold text-emerald-950 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-emerald-600 text-white text-xs flex items-center justify-center">2</span>
+            班級名冊管理（快貼 Excel／匯入範本）
+          </h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li>點擊頂部「<strong>班級名冊管理</strong>」可下載 Excel 匯入範本（.csv），或直接從 Excel 複製學生名單貼上。</li>
+            <li>支援 <strong>6 欄完整格式</strong>（部別、年級、班級、座號、學號、姓名），也支援 <strong>3 欄精簡格式</strong>（座號、學號、姓名，自動套用目前班級）。</li>
+            <li>完整支援<strong>高中部、國中部與國小部</strong>（國小部 1～6 年級不轉換，國中部輸入 1～3 會自動轉為 7～9 年級）。</li>
+            <li>匯入後即可透過左側「<strong>① 部別/年級 ➔ ② 班級 ➔ ③ 座號/姓名</strong>」三階段下拉選單或跨班搜尋框一鍵帶入學生資料。</li>
+          </ul>
+        </div>
+
+        <!-- 3. 復原重做與本機隱私儲存 -->
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-1.5">
+          <h4 class="font-bold text-indigo-900 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-indigo-600 text-white text-xs flex items-center justify-center">3</span>
+            復原／重做與資料隱私保護
+          </h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li>支援頂部按鈕與鍵盤快捷鍵 <strong>Ctrl + Z（復原）</strong>、<strong>Ctrl + Y（重做）</strong>，最多記錄 30 步操作歷程，誤按「清空表單」也可立即還原。</li>
+            <li>所有填寫進度、校名設定與班級名冊皆僅儲存於您的<strong>本機瀏覽器（localStorage）</strong>，不會上傳至任何伺服器，重新整理網頁亦不會遺失。</li>
+          </ul>
+        </div>
+
+        <!-- 4. 自訂校名與 A4 列印技巧 -->
+        <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200 space-y-1.5">
+          <h4 class="font-bold text-amber-950 flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-amber-500 text-white text-xs flex items-center justify-center">4</span>
+            自訂校名與 A4 滿版列印建議
+          </h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+            <li>點擊頂部「<strong>設定</strong>」可自由修改學校名稱，並即時套用至請假單抬頭、請假規則與下載的範本檔名。</li>
+            <li>點擊「<strong>列印 / 另存 PDF</strong>」時，建議將列印視窗中的紙張設為 <strong>A4 直向</strong>、縮放比例設為「<strong>預設 / 100%</strong>」且關閉頁首頁尾，即可印出完美滿版三聯單。</li>
+            <li>如需背面條文，可勾選左側「<strong>一併列印第 2 頁請假規則</strong>」。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end shrink-0">
+        <button type="button" onclick="closeHelpModal()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+          我知道了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 班級名冊管理 Modal（快貼資料 / 下載範本 / 匯入 CSV 檔案 / 分班管理） -->
+  <div id="rosterModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-emerald-900 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-base font-bold">班級名冊管理（支援高中／國中／國小部）</h3>
+          <p class="text-xs text-emerald-200 mt-0.5">資料僅儲存於本機瀏覽器 localStorage，不上傳伺服器</p>
+        </div>
+        <button type="button" onclick="closeRosterModal()" class="w-8 h-8 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-emerald-100 flex items-center justify-center transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 shrink-0">
+        <button type="button" id="tabImportBtn" onclick="switchRosterModalTab('import')" class="px-4 py-2 rounded-t-xl text-xs font-bold bg-white text-emerald-800 border-t border-x border-slate-200 -mb-px cursor-pointer">
+          快貼 / 匯入資料
+        </button>
+        <button type="button" id="tabManageBtn" onclick="switchRosterModalTab('manage')" class="px-4 py-2 rounded-t-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+          管理現有名冊 (<span id="modalRosterCount">0</span>)
+        </button>
+      </div>
+
+      <!-- Toast 訊息列 -->
+      <div id="modalToast" class="hidden mx-5 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold"></div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+
+        <!-- 分頁 1：快貼與匯入 -->
+        <div id="rosterTabImport" class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="downloadRosterTemplate()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              ⬇ 下載 Excel 匯入範本 (.csv)
+            </button>
+            <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              📂 上傳 CSV / TXT 檔案
+              <input id="rosterFileInput" type="file" accept=".csv,.txt" onchange="handleRosterFileUpload(event)" class="hidden" />
+            </label>
+            <button type="button" onclick="fillSamplePasteText()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              填入範例資料測試
+            </button>
+          </div>
+
+          <div>
+            <label for="pasteRosterTextarea" class="block text-xs font-bold text-slate-700 mb-1.5">
+              直接從 Excel 複製貼上（支援 6 欄完整格式，或 3 欄「座號、學號、姓名」套用目前班級）
+            </label>
+            <textarea id="pasteRosterTextarea" rows="6" oninput="previewPastedRoster()" placeholder="請直接選取 Excel 欄位複製並貼上於此（支援 Tab 或逗號分隔），欄位順序：&#10;部別	年級	班級	座號	學號	姓名&#10;&#10;範例：&#10;高中部	1	1	1	113001	王小明&#10;國中部	7	2	5	113205	林志豪&#10;國小部	3	1	8	113308	張小華" class="w-full rounded-2xl border border-slate-300 p-3 text-xs font-mono leading-relaxed focus:border-emerald-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- 匯入預覽與模式選擇 -->
+          <div id="pastePreviewBox" class="hidden space-y-3 bg-slate-50 rounded-2xl p-3.5 border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">解析預覽：共 <span id="parsedCountSpan" class="text-emerald-700">0</span> 筆有效學生資料</span>
+              <div class="flex items-center gap-3 text-xs">
+                <label class="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="importMode" value="append" checked class="text-emerald-600" />
+                  <span>附加至現有名冊（自動去重）</span>
+                </label>
+                <label class="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="importMode" value="replace" class="text-rose-600" />
+                  <span>覆蓋全部名冊</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="p-2">部別</th>
+                    <th class="p-2">班級</th>
+                    <th class="p-2">座號</th>
+                    <th class="p-2">學號</th>
+                    <th class="p-2">姓名</th>
+                  </tr>
+                </thead>
+                <tbody id="pastePreviewTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="button" onclick="confirmImportRoster()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                ✓ 確認匯入名冊
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 2：管理現有名冊 -->
+        <div id="rosterTabManage" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+            <div class="flex items-center gap-2">
+              <label for="manageModalClassFilter" class="text-xs font-semibold text-slate-600">篩選班級：</label>
+              <select id="manageModalClassFilter" onchange="renderManageRosterTable()" class="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"></select>
+              <button type="button" id="deleteClassBtn" onclick="deleteSelectedClassRoster()" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold transition cursor-pointer">
+                刪除此班名冊
+              </button>
+            </div>
+            <button type="button" onclick="clearAllRoster()" class="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold transition cursor-pointer">
+              清空全部名冊
+            </button>
+          </div>
+
+          <div class="max-h-72 overflow-y-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                <tr>
+                  <th class="p-2.5">部別</th>
+                  <th class="p-2.5">年級</th>
+                  <th class="p-2.5">班級</th>
+                  <th class="p-2.5">座號</th>
+                  <th class="p-2.5">學號</th>
+                  <th class="p-2.5">姓名</th>
+                  <th class="p-2.5 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="manageRosterTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
   <script>
+    const DEFAULT_SCHOOL_NAME = '雲林縣立麥寮高級中學';
+    const STORAGE_KEY_SETTINGS = 'mailiao_school_settings_v1';
     const STORAGE_KEY_FORM = 'mailiao_leave_form_state_v2';
     const STORAGE_KEY_ROSTER = 'mailiao_student_roster_v1';
     const MAX_HISTORY = 30;
 
-    // 狀態管理物件
+    // 學校設定物件
+    let schoolSettings = {
+      schoolName: DEFAULT_SCHOOL_NAME
+    };
+
+    // 表單核心狀態
     const state = {
-      division: 'high', // 'high' 高中部 | 'junior' 國中部
+      division: 'high', // 'high' 高中部 | 'junior' 國中部 | 'elementary' 國小部
       grade: '1',
       classNum: '1',
       seatNum: '1',
@@ -744,536 +815,235 @@
       studentName: '',
       reason: '事假',
       otherReason: '',
+      proofDoc: '家長簽章',
       startDate: '',
-      startMeridiem: '上',
       startPeriod: '1',
       endDate: '',
-      endMeridiem: '下',
       endPeriod: '7',
-      countClass: '7',
-      countFlag: '1',
-      countNap: '1',
+      flagCount: '1',
+      classPeriods: '7',
+      noonCount: '1',
       totalDays: '1',
       totalPeriods: '7',
-      proof: '家長簽章證明',
       fillDate: ''
     };
+
+    // 班級名冊陣列與預覽暫存
+    let studentRoster = [];
+    let parsedPreviewList = [];
 
     // Undo / Redo 歷史紀錄堆疊
     let historyStack = [];
     let redoStack = [];
-    let typingDebounceTimer = null;
+    let debounceTimer = null;
 
-    // 班級名冊陣列與暫存解析陣列
-    let studentRoster = [];
-    let parsedPreviewList = [];
-
-    // 三聯單設定
-    const SLIP_CONFIGS = [
-      {
-        id: 1,
-        sideText: '本聯送學務處登記',
-        extraRightNote: ''
-      },
-      {
-        id: 2,
-        sideText: '本聯由導師自存',
-        extraRightNote: ''
-      },
-      {
-        id: 3,
-        sideText: '本聯學生外出時使用，家長簽名後繳回學務處',
-        extraRightNote: '學務處登記後本聯學生留存'
-      }
-    ];
-
-    // 初始化選項與預設日期
-    function init() {
-      const todayStr = getTodayISO();
-      state.startDate = todayStr;
-      state.endDate = todayStr;
-      state.fillDate = todayStr;
-
-      populateClassAndSeatOptions();
-      loadFormStateFromStorage();
-      loadRosterFromStorage();
-
-      updateGradeOptions();
-      syncInputsFromState();
-
-      // 若是首次載入無儲存資料，先自動計算一次節數
-      if (!localStorage.getItem(STORAGE_KEY_FORM)) {
-        autoCalculateDuration();
-      }
-
-      updateAll(false); // 初始渲染
-      pushHistorySnapshot(true); // 建立初始歷史基準點
-      renderRosterUI();
-      setupKeyboardShortcuts();
-      setupMobileToggle();
-      autoFitMobilePreview();
+    // 取得今日 ISO 日期字串 (YYYY-MM-DD)
+    function getTodayISO(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
-    // 鍵盤快捷鍵：Ctrl+Z 復原、Ctrl+Y / Ctrl+Shift+Z 重做
-    function setupKeyboardShortcuts() {
-      window.addEventListener('keydown', (e) => {
-        const isMod = e.ctrlKey || e.metaKey;
-        if (!isMod) return;
-
-        // 若焦點在名冊貼上框內，保留瀏覽器原生文字復原
-        if (document.activeElement && document.activeElement.id === 'pasteRosterTextarea') {
-          return;
-        }
-
-        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
-          e.preventDefault();
-          undo();
-        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
-          e.preventDefault();
-          redo();
-        }
-      });
+    // HTML 特殊字元跳脫
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    // 推入歷史紀錄快照並同步存入 localStorage
-    function pushHistorySnapshot(isInitial = false) {
-      const snapshot = JSON.stringify(state);
-      saveFormStateToStorage(snapshot);
-
-      if (isInitial) {
-        historyStack = [snapshot];
-        redoStack = [];
-        updateUndoRedoButtons();
-        return;
+    // 西元日期轉民國年物件
+    function toROCDate(isoDate) {
+      if (!isoDate || !isoDate.includes('-')) {
+        return { y: '   ', m: '  ', d: '  ' };
       }
+      const [y, m, d] = isoDate.split('-').map(Number);
+      return {
+        y: String(y - 1911),
+        m: String(m),
+        d: String(d)
+      };
+    }
 
-      if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snapshot) {
-        return; // 狀態未改變則不重複推入
+    // 節次代碼轉公文格式文字
+    function formatPeriodText(periodVal) {
+      if (periodVal === 'flag') return '上 午 升旗';
+      if (periodVal === 'noon') return '中 午 午休';
+      const n = Number(periodVal);
+      if (n >= 1 && n <= 4) return `上 午第 ${n} 節`;
+      if (n >= 5 && n <= 8) return `下 午第 ${n} 節`;
+      return '  午第   節';
+    }
+
+    // ==================== 學校設定與部別輔助函式 ====================
+
+    function detectDivisionFromText(text) {
+      const t = String(text || '');
+      if (t.includes('小')) return 'elementary';
+      if (t.includes('國')) return 'junior';
+      return 'high';
+    }
+
+    // 將中文數字或含前導零的字串正規化為純數字字串（例：「高二」-> "2"、「03」-> "3"）
+    function normalizeNumericString(val) {
+      const str = String(val || '').trim();
+      if (!str) return '';
+      const digits = str.replace(/\D/g, '');
+      if (digits) return String(parseInt(digits, 10));
+      const cnMap = {
+        '十二': '12', '十一': '11', '十': '10',
+        '九': '9', '八': '8', '七': '7',
+        '六': '6', '五': '5', '四': '4',
+        '三': '3', '二': '2', '一': '1'
+      };
+      for (const [k, v] of Object.entries(cnMap)) {
+        if (str.includes(k)) return v;
       }
-
-      historyStack.push(snapshot);
-      if (historyStack.length > MAX_HISTORY) {
-        historyStack.shift();
-      }
-      redoStack = [];
-      updateUndoRedoButtons();
+      return '';
     }
 
-    // 復原 (Undo)
-    function undo() {
-      if (historyStack.length <= 1) return;
-      const current = historyStack.pop();
-      redoStack.push(current);
-      const prevSnapshot = historyStack[historyStack.length - 1];
-      applySnapshot(prevSnapshot);
-      updateUndoRedoButtons();
+    function getDivisionLabel(division) {
+      if (division === 'elementary') return '國小部';
+      if (division === 'junior') return '國中部';
+      return '高中部';
     }
 
-    // 重做 (Redo)
-    function redo() {
-      if (redoStack.length === 0) return;
-      const nextSnapshot = redoStack.pop();
-      historyStack.push(nextSnapshot);
-      applySnapshot(nextSnapshot);
-      updateUndoRedoButtons();
+    function getDivisionOrder(division) {
+      if (division === 'high') return 1;
+      if (division === 'junior') return 2;
+      return 3;
     }
 
-    // 套用歷史快照回 state 與畫面
-    function applySnapshot(snapshotStr) {
+    function loadSchoolSettings() {
       try {
-        const parsed = JSON.parse(snapshotStr);
-        Object.assign(state, parsed);
-        updateGradeOptions();
-        syncInputsFromState();
-        updateAll(false);
-        saveFormStateToStorage(snapshotStr);
+        const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed.schoolName === 'string' && parsed.schoolName.trim()) {
+            schoolSettings.schoolName = parsed.schoolName.trim();
+          }
+        }
       } catch (e) {
-        console.error('還原歷史狀態失敗', e);
+        console.warn('讀取學校設定失敗', e);
       }
     }
 
-    // 更新 Undo / Redo 按鈕狀態與計數徽章
-    function updateUndoRedoButtons() {
-      const undoBtn = document.getElementById('undoBtn');
-      const redoBtn = document.getElementById('redoBtn');
-      const undoBadge = document.getElementById('undoCountBadge');
-      const redoBadge = document.getElementById('redoCountBadge');
-
-      const undoAvailable = Math.max(0, historyStack.length - 1);
-      const redoAvailable = redoStack.length;
-
-      undoBtn.disabled = undoAvailable === 0;
-      redoBtn.disabled = redoAvailable === 0;
-      undoBadge.textContent = undoAvailable;
-      redoBadge.textContent = redoAvailable;
-    }
-
-    // 處理即時下拉變更（立即寫入歷史）
-    function handleFormChange() {
-      updateAll(true);
-    }
-
-    // 處理文字打字輸入（即時更新預覽，400ms 防抖後合併寫入歷史）
-    function handleTextTyping() {
-      updateAll(false);
-      clearTimeout(typingDebounceTimer);
-      typingDebounceTimer = setTimeout(() => {
-        pushHistorySnapshot(false);
-      }, 400);
-    }
-
-    // 取得本地 YYYY-MM-DD
-    function getTodayISO() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    // 產生班級 (1~15) 與座號 (1~45) 下拉選單
-    function populateClassAndSeatOptions() {
-      const classSelect = document.getElementById('classSelect');
-      const seatSelect = document.getElementById('seatSelect');
-
-      classSelect.innerHTML = '';
-      for (let i = 1; i <= 15; i++) {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        opt.textContent = `${i} 班`;
-        classSelect.appendChild(opt);
-      }
-
-      seatSelect.innerHTML = '';
-      for (let i = 1; i <= 45; i++) {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        opt.textContent = `${i} 號`;
-        seatSelect.appendChild(opt);
+    function saveSchoolSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(schoolSettings));
+      } catch (e) {
+        console.warn('儲存學校設定失敗', e);
       }
     }
 
-    // 依據部別更新年級選單（高中 1~3 年級 / 國中 7~9 年級）
-    function updateGradeOptions() {
-      const gradeSelect = document.getElementById('gradeSelect');
-      const prevGrade = state.grade;
-      gradeSelect.innerHTML = '';
+    function applySchoolNameUI() {
+      const name = schoolSettings.schoolName || DEFAULT_SCHOOL_NAME;
+      document.title = `${name} - 學生請假單智慧填寫系統`;
 
-      const grades = state.division === 'high'
-        ? [{ v: '1', t: '一年級 (高一)' }, { v: '2', t: '二年級 (高二)' }, { v: '3', t: '三年級 (高三)' }]
-        : [{ v: '7', t: '七年級 (國一)' }, { v: '8', t: '八年級 (國二)' }, { v: '9', t: '九年級 (國三)' }];
+      const headerTitle = document.getElementById('headerSchoolTitle');
+      if (headerTitle) headerTitle.textContent = `${name}｜學生請假單系統`;
 
-      grades.forEach(g => {
-        const opt = document.createElement('option');
-        opt.value = g.v;
-        opt.textContent = g.t;
-        gradeSelect.appendChild(opt);
-      });
-
-      if (grades.some(g => g.v === prevGrade)) {
-        gradeSelect.value = prevGrade;
-      } else {
-        gradeSelect.value = grades[0].v;
-        state.grade = grades[0].v;
-      }
-    }
-
-    // 切換部別
-    function setDivision(div, recordHistory = true) {
-      state.division = div;
-      updateDivisionButtonsUI(div);
-      updateGradeOptions();
-      updateAll(recordHistory);
-    }
-
-    function updateDivisionButtonsUI(div) {
-      document.querySelectorAll('.division-btn').forEach(btn => {
-        const isSelected = btn.dataset.division === div;
-        if (isSelected) {
-          btn.className = 'division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition';
-          btn.textContent = `☑ ${div === 'high' ? '高中部' : '國中部'}`;
-        } else {
-          btn.className = 'division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition';
-          btn.textContent = `☐ ${btn.dataset.division === 'high' ? '高中部' : '國中部'}`;
-        }
-      });
-    }
-
-    // 切換假別
-    function setReason(reason, recordHistory = true) {
-      state.reason = reason;
-      updateReasonButtonsUI(reason);
-
-      // 自動帶入建議證明文件（若目前為預設值）
-      const proofInput = document.getElementById('proofInput');
-      const autoProofs = ['', '家長簽章證明', '就醫收據', '醫師診斷證明書', '訃聞 / 喪假證明'];
-      if (autoProofs.includes(proofInput.value.trim())) {
-        if (reason === '事假') proofInput.value = '家長簽章證明';
-        if (reason === '病假') proofInput.value = Number(state.totalDays) >= 2 ? '醫師診斷證明書' : '就醫收據';
-        if (reason === '喪假') proofInput.value = '訃聞 / 喪假證明';
+      const badgeEl = document.getElementById('headerSchoolBadge');
+      if (badgeEl) {
+        const cleaned = name.replace(/^.*?(縣立|市立|國立|私立)/, '').trim();
+        badgeEl.textContent = (cleaned || name).charAt(0) || '校';
       }
 
-      updateAll(recordHistory);
+      const rulesTitle = document.getElementById('rulesSchoolTitle');
+      if (rulesTitle) rulesTitle.textContent = name;
+
+      const rulesFooter = document.getElementById('rulesSchoolFooter');
+      if (rulesFooter) rulesFooter.textContent = `${name} 學務處生活輔導組 製`;
     }
 
-    function updateReasonButtonsUI(reason) {
-      document.querySelectorAll('.reason-btn').forEach(btn => {
-        const isSelected = btn.dataset.reason === reason;
-        if (isSelected) {
-          btn.className = 'reason-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition';
-        } else {
-          btn.className = 'reason-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition';
-        }
-      });
-
-      const otherWrapper = document.getElementById('otherReasonWrapper');
-      if (reason === '其他') {
-        otherWrapper.classList.remove('hidden');
-      } else {
-        otherWrapper.classList.add('hidden');
-      }
+    function openSettingsModal() {
+      const input = document.getElementById('schoolNameInput');
+      if (input) input.value = schoolSettings.schoolName || DEFAULT_SCHOOL_NAME;
+      document.getElementById('settingsModal').classList.remove('hidden');
     }
 
-    // 點選證明文件標籤
-    function setProof(text) {
-      document.getElementById('proofInput').value = text;
-      updateAll(true);
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
     }
 
-    // 快速範本按鈕
-    function applyQuickPreset(type) {
-      const todayStr = getTodayISO();
-      document.getElementById('startDate').value = todayStr;
-      document.getElementById('endDate').value = todayStr;
-      document.getElementById('fillDate').value = todayStr;
-
-      if (type === 'todayFull') {
-        document.getElementById('startMeridiem').value = '上';
-        document.getElementById('startPeriod').value = '1';
-        document.getElementById('endMeridiem').value = '下';
-        document.getElementById('endPeriod').value = '7';
-      } else if (type === 'todayMorning') {
-        document.getElementById('startMeridiem').value = '上';
-        document.getElementById('startPeriod').value = '1';
-        document.getElementById('endMeridiem').value = '上';
-        document.getElementById('endPeriod').value = '4';
-      } else if (type === 'todayAfternoon') {
-        document.getElementById('startMeridiem').value = '下';
-        document.getElementById('startPeriod').value = '5';
-        document.getElementById('endMeridiem').value = '下';
-        document.getElementById('endPeriod').value = '8';
-      }
-
-      autoCalculateDuration();
-      updateAll(true);
+    function resetSchoolNameToDefault() {
+      const input = document.getElementById('schoolNameInput');
+      if (input) input.value = DEFAULT_SCHOOL_NAME;
     }
 
-    function recalcAndCommit() {
-      autoCalculateDuration();
-      updateAll(true);
-    }
-
-    // 節次選擇連動上下午（1~4 自動上午，5~8 自動下午）
-    function onDateOrPeriodChange() {
-      const sp = Number(document.getElementById('startPeriod').value);
-      const ep = Number(document.getElementById('endPeriod').value);
-      document.getElementById('startMeridiem').value = sp <= 4 ? '上' : '下';
-      document.getElementById('endMeridiem').value = ep <= 4 ? '上' : '下';
-
-      // 若結束日期早於起始日期，自動同步
-      const sDate = document.getElementById('startDate').value;
-      const eDate = document.getElementById('endDate').value;
-      if (sDate && eDate && eDate < sDate) {
-        document.getElementById('endDate').value = sDate;
-      }
-
-      autoCalculateDuration();
-      updateAll(true);
-    }
-
-    // 自動計算天數、上課節數、升旗與午休
-    function autoCalculateDuration() {
-      const sDateStr = document.getElementById('startDate').value;
-      const eDateStr = document.getElementById('endDate').value;
-      const sp = Number(document.getElementById('startPeriod').value);
-      const ep = Number(document.getElementById('endPeriod').value);
-
-      if (!sDateStr || !eDateStr) return;
-
-      const sDate = new Date(sDateStr + 'T00:00:00');
-      const eDate = new Date(eDateStr + 'T00:00:00');
-
-      // 計算工作日天數（排除週六日）
-      let schoolDays = 0;
-      const cur = new Date(sDate);
-      while (cur <= eDate) {
-        const dayOfWeek = cur.getDay();
-        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-          schoolDays++;
-        }
-        cur.setDate(cur.getDate() + 1);
-      }
-      if (schoolDays === 0) schoolDays = 1;
-
-      let classCount = 0;
-      let flagCount = 0;
-      let napCount = 0;
-      let daysNum = 0;
-
-      if (sDateStr === eDateStr) {
-        // 同一天請假
-        classCount = Math.max(1, ep - sp + 1);
-        flagCount = sp === 1 ? 1 : 0;
-        napCount = (sp <= 4 && ep >= 5) ? 1 : 0;
-        daysNum = classCount >= 7 ? 1 : Number((classCount / 7).toFixed(1));
-        if (classCount === 4) daysNum = 0.5;
-      } else {
-        // 跨日請假（預設每日 7 節計算）
-        const firstDayClasses = Math.max(1, 7 - sp + 1);
-        const lastDayClasses = Math.min(7, ep);
-        const middleDays = Math.max(0, schoolDays - 2);
-
-        classCount = firstDayClasses + (middleDays * 7) + lastDayClasses;
-        flagCount = (sp === 1 ? 1 : 0) + middleDays + 1;
-        napCount = (sp <= 4 ? 1 : 0) + middleDays + (ep >= 5 ? 1 : 0);
-        daysNum = schoolDays;
-      }
-
-      document.getElementById('countClass').value = classCount;
-      document.getElementById('countFlag').value = flagCount;
-      document.getElementById('countNap').value = napCount;
-      document.getElementById('totalDays').value = daysNum;
-      document.getElementById('totalPeriods').value = classCount;
-
-      // 若為2日以上病假，自動提醒並更新證明建議
-      if (state.reason === '病假' && daysNum >= 2 && document.getElementById('proofInput').value === '就醫收據') {
-        document.getElementById('proofInput').value = '醫師診斷證明書';
-      }
-    }
-
-    // 讀取所有輸入並渲染右側三聯單
-    function updateAll(recordHistory = true) {
-      state.grade = document.getElementById('gradeSelect').value;
-      state.classNum = document.getElementById('classSelect').value;
-      state.seatNum = document.getElementById('seatSelect').value;
-      state.studentId = document.getElementById('studentIdInput').value.trim();
-      state.studentName = document.getElementById('studentNameInput').value.trim();
-      state.otherReason = document.getElementById('otherReasonInput').value.trim();
-
-      state.startDate = document.getElementById('startDate').value;
-      state.startMeridiem = document.getElementById('startMeridiem').value;
-      state.startPeriod = document.getElementById('startPeriod').value;
-      state.endDate = document.getElementById('endDate').value;
-      state.endMeridiem = document.getElementById('endMeridiem').value;
-      state.endPeriod = document.getElementById('endPeriod').value;
-
-      state.countClass = document.getElementById('countClass').value;
-      state.countFlag = document.getElementById('countFlag').value;
-      state.countNap = document.getElementById('countNap').value;
-      state.totalDays = document.getElementById('totalDays').value;
-      state.totalPeriods = document.getElementById('totalPeriods').value;
-
-      state.proof = document.getElementById('proofInput').value.trim();
-      state.fillDate = document.getElementById('fillDate').value;
-
-      updateRuleAdvisor();
+    function saveSchoolSettingsFromModal() {
+      const input = document.getElementById('schoolNameInput');
+      const newName = (input ? input.value.trim() : '') || DEFAULT_SCHOOL_NAME;
+      schoolSettings.schoolName = newName;
+      saveSchoolSettings();
+      applySchoolNameUI();
       renderThreePartForms();
-
-      if (recordHistory) {
-        pushHistorySnapshot(false);
-      } else {
-        saveFormStateToStorage(JSON.stringify(state));
-      }
+      closeSettingsModal();
     }
 
-    // 儲存表單狀態至 localStorage
-    function saveFormStateToStorage(jsonStr) {
-      try {
-        localStorage.setItem(STORAGE_KEY_FORM, jsonStr);
-      } catch (e) {
-        console.warn('無法寫入 localStorage', e);
-      }
+    // ==================== 使用說明 Modal ====================
+
+    function openHelpModal() {
+      document.getElementById('helpModal').classList.remove('hidden');
     }
 
-    // 從 localStorage 載入表單狀態
+    function closeHelpModal() {
+      document.getElementById('helpModal').classList.add('hidden');
+    }
+
+    // ==================== localStorage 雙軌儲存 ====================
+
     function loadFormStateFromStorage() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_FORM);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        Object.assign(state, parsed);
+        const saved = localStorage.getItem(STORAGE_KEY_FORM);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && typeof parsed === 'object') {
+            Object.assign(state, parsed);
+          }
+        }
       } catch (e) {
         console.warn('讀取表單狀態失敗', e);
       }
     }
 
-    // 將 state 同步回表單元素
-    function syncInputsFromState() {
-      updateDivisionButtonsUI(state.division);
-      updateGradeOptions();
-      document.getElementById('gradeSelect').value = state.grade;
-      document.getElementById('classSelect').value = state.classNum;
-      document.getElementById('seatSelect').value = state.seatNum;
-      document.getElementById('studentIdInput').value = state.studentId;
-      document.getElementById('studentNameInput').value = state.studentName;
-
-      updateReasonButtonsUI(state.reason);
-      document.getElementById('otherReasonInput').value = state.otherReason;
-
-      document.getElementById('startDate').value = state.startDate;
-      document.getElementById('startMeridiem').value = state.startMeridiem;
-      document.getElementById('startPeriod').value = state.startPeriod;
-      document.getElementById('endDate').value = state.endDate;
-      document.getElementById('endMeridiem').value = state.endMeridiem;
-      document.getElementById('endPeriod').value = state.endPeriod;
-
-      document.getElementById('countClass').value = state.countClass;
-      document.getElementById('countFlag').value = state.countFlag;
-      document.getElementById('countNap').value = state.countNap;
-      document.getElementById('totalDays').value = state.totalDays;
-      document.getElementById('totalPeriods').value = state.totalPeriods;
-
-      document.getElementById('proofInput').value = state.proof;
-      document.getElementById('fillDate').value = state.fillDate;
-    }
-
-    // 清空表單（支援 Undo 復原，且不會刪除已匯入的班級名冊）
-    function resetForm() {
-      const todayStr = getTodayISO();
-      state.studentId = '';
-      state.studentName = '';
-      state.otherReason = '';
-      state.startDate = todayStr;
-      state.endDate = todayStr;
-      state.fillDate = todayStr;
-      state.startMeridiem = '上';
-      state.startPeriod = '1';
-      state.endMeridiem = '下';
-      state.endPeriod = '7';
-      state.proof = '家長簽章證明';
-      state.reason = '事假';
-
-      syncInputsFromState();
-      autoCalculateDuration();
-      updateAll(true);
-    }
-
-    // ==================== 班級名冊管理功能 ====================
-
-    function getClassKey(s) {
-      return `${s.division}-${s.grade}-${s.classNum}`;
-    }
-
-    function formatClassShortLabel(div, grade, classNum) {
-      const prefix = div === 'junior' ? '國' : '高';
-      return `${prefix}${grade}-${classNum}`;
+    function saveFormStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_FORM, JSON.stringify(state));
+      } catch (e) {
+        console.warn('儲存表單狀態失敗', e);
+      }
     }
 
     function loadRosterFromStorage() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_ROSTER);
-        if (raw) {
-          studentRoster = JSON.parse(raw);
+        const saved = localStorage.getItem(STORAGE_KEY_ROSTER);
+        if (!saved) {
+          studentRoster = [];
+          return;
+        }
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          studentRoster = parsed.map(s => {
+            const division = ['high', 'junior', 'elementary'].includes(s.division) ? s.division : 'high';
+            let grade = normalizeNumericString(s.grade);
+            if (division === 'junior' && ['1', '2', '3'].includes(grade)) {
+              grade = String(Number(grade) + 6);
+            }
+            return {
+              division,
+              grade: grade || (division === 'junior' ? '7' : '1'),
+              classNum: normalizeNumericString(s.classNum) || '1',
+              seatNum: normalizeNumericString(s.seatNum) || '1',
+              studentId: String(s.studentId || ''),
+              name: String(s.name || '')
+            };
+          }).filter(s => s.name);
         }
       } catch (e) {
         console.warn('讀取班級名冊失敗', e);
@@ -1287,311 +1057,724 @@
       } catch (e) {
         console.warn('儲存班級名冊失敗', e);
       }
-      renderRosterUI();
     }
 
-    // 更新左側三階段下拉選單與頂部名冊數量徽章
+    // ==================== Undo / Redo 歷史紀錄 ====================
+
+    function pushHistorySnapshot() {
+      const snapshot = JSON.stringify(state);
+      if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snapshot) {
+        return;
+      }
+      historyStack.push(snapshot);
+      if (historyStack.length > MAX_HISTORY + 1) {
+        historyStack.shift();
+      }
+      redoStack = [];
+      updateUndoRedoButtons();
+    }
+
+    function updateUndoRedoButtons() {
+      const undoCount = Math.max(0, historyStack.length - 1);
+      const redoCount = redoStack.length;
+      const undoBtn = document.getElementById('undoBtn');
+      const redoBtn = document.getElementById('redoBtn');
+      if (undoBtn) undoBtn.disabled = undoCount === 0;
+      if (redoBtn) redoBtn.disabled = redoCount === 0;
+      const undoBadge = document.getElementById('undoCountBadge');
+      const redoBadge = document.getElementById('redoCountBadge');
+      if (undoBadge) undoBadge.textContent = undoCount;
+      if (redoBadge) redoBadge.textContent = redoCount;
+    }
+
+    function undo() {
+      if (historyStack.length <= 1) return;
+      const current = historyStack.pop();
+      redoStack.push(current);
+      const prev = JSON.parse(historyStack[historyStack.length - 1]);
+      Object.assign(state, prev);
+      syncInputsFromState();
+      renderThreePartForms();
+      updateRuleReminder();
+      saveFormStateToStorage();
+      updateUndoRedoButtons();
+    }
+
+    function redo() {
+      if (redoStack.length === 0) return;
+      const nextStr = redoStack.pop();
+      historyStack.push(nextStr);
+      Object.assign(state, JSON.parse(nextStr));
+      syncInputsFromState();
+      renderThreePartForms();
+      updateRuleReminder();
+      saveFormStateToStorage();
+      updateUndoRedoButtons();
+    }
+
+    // 鍵盤快捷鍵 Ctrl+Z / Ctrl+Y
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag === 'TEXTAREA') return;
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          undo();
+        } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          redo();
+        }
+      }
+    });
+
+    // ==================== 表單初始化與控制 ====================
+
+    function populateClassAndSeatOptions() {
+      const classSelect = document.getElementById('classSelect');
+      const seatSelect = document.getElementById('seatSelect');
+      classSelect.innerHTML = '';
+      seatSelect.innerHTML = '';
+
+      for (let i = 1; i <= 20; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `${i} 班`;
+        classSelect.appendChild(opt);
+      }
+
+      for (let i = 1; i <= 50; i++) {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `${i} 號`;
+        seatSelect.appendChild(opt);
+      }
+    }
+
+    function updateGradeOptions() {
+      const gradeSelect = document.getElementById('gradeSelect');
+      const prevGrade = String(state.grade).trim();
+      gradeSelect.innerHTML = '';
+
+      let grades = [];
+      if (state.division === 'high') {
+        grades = [
+          { v: '1', t: '一年級 (高一)' },
+          { v: '2', t: '二年級 (高二)' },
+          { v: '3', t: '三年級 (高三)' }
+        ];
+      } else if (state.division === 'junior') {
+        grades = [
+          { v: '7', t: '七年級 (國一)' },
+          { v: '8', t: '八年級 (國二)' },
+          { v: '9', t: '九年級 (國三)' }
+        ];
+      } else {
+        grades = [
+          { v: '1', t: '一年級' },
+          { v: '2', t: '二年級' },
+          { v: '3', t: '三年級' },
+          { v: '4', t: '四年級' },
+          { v: '5', t: '五年級' },
+          { v: '6', t: '六年級' }
+        ];
+      }
+
+      let normalizedGrade = prevGrade;
+      if (state.division === 'junior' && ['1', '2', '3'].includes(prevGrade)) {
+        normalizedGrade = String(Number(prevGrade) + 6);
+      }
+
+      grades.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g.v;
+        opt.textContent = g.t;
+        gradeSelect.appendChild(opt);
+      });
+
+      if (grades.some(g => g.v === normalizedGrade)) {
+        gradeSelect.value = normalizedGrade;
+        state.grade = normalizedGrade;
+      } else if (normalizedGrade) {
+        const customOpt = document.createElement('option');
+        customOpt.value = normalizedGrade;
+        customOpt.textContent = `${normalizedGrade} 年級`;
+        gradeSelect.appendChild(customOpt);
+        gradeSelect.value = normalizedGrade;
+        state.grade = normalizedGrade;
+      } else {
+        gradeSelect.value = grades[0].v;
+        state.grade = grades[0].v;
+      }
+    }
+
+    function syncInputsFromState() {
+      updateGradeOptions();
+
+      document.querySelectorAll('.division-btn').forEach(btn => {
+        const isSelected = btn.dataset.division === state.division;
+        const label = getDivisionLabel(btn.dataset.division);
+        btn.textContent = `${isSelected ? '☑' : '☐'} ${label}`;
+        btn.className = isSelected
+          ? 'division-btn p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer'
+          : 'division-btn p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer';
+      });
+
+      document.getElementById('classSelect').value = state.classNum;
+      document.getElementById('seatSelect').value = state.seatNum;
+      document.getElementById('studentIdInput').value = state.studentId;
+      document.getElementById('studentNameInput').value = state.studentName;
+
+      document.querySelectorAll('.reason-btn').forEach(btn => {
+        const isSelected = btn.dataset.reason === state.reason;
+        btn.className = isSelected
+          ? 'reason-btn p-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 font-bold text-sm transition cursor-pointer'
+          : 'reason-btn p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 font-medium text-sm transition cursor-pointer';
+      });
+
+      const otherWrapper = document.getElementById('otherReasonWrapper');
+      if (state.reason === '其他') {
+        otherWrapper.classList.remove('hidden');
+      } else {
+        otherWrapper.classList.add('hidden');
+      }
+      document.getElementById('otherReasonInput').value = state.otherReason;
+      document.getElementById('proofInput').value = state.proofDoc;
+
+      document.getElementById('startDateInput').value = state.startDate;
+      document.getElementById('startPeriodSelect').value = state.startPeriod;
+      document.getElementById('endDateInput').value = state.endDate;
+      document.getElementById('endPeriodSelect').value = state.endPeriod;
+
+      document.getElementById('flagCountInput').value = state.flagCount;
+      document.getElementById('classPeriodsInput').value = state.classPeriods;
+      document.getElementById('noonCountInput').value = state.noonCount;
+      document.getElementById('totalDaysInput').value = state.totalDays;
+      document.getElementById('totalPeriodsInput').value = state.totalPeriods;
+      document.getElementById('fillDateInput').value = state.fillDate;
+    }
+
+    function setDivision(division) {
+      state.division = ['high', 'junior', 'elementary'].includes(division) ? division : 'high';
+      if (state.division === 'junior' && ['1', '2', '3'].includes(String(state.grade))) {
+        state.grade = String(Number(state.grade) + 6);
+      } else if ((state.division === 'high' || state.division === 'elementary') && ['7', '8', '9'].includes(String(state.grade))) {
+        state.grade = String(Number(state.grade) - 6);
+      }
+      syncInputsFromState();
+      updateAll(true);
+    }
+
+    function setReason(reason) {
+      state.reason = reason;
+      if (reason === '事假' && !state.proofDoc) state.proofDoc = '家長簽章';
+      if (reason === '喪假') state.proofDoc = '訃聞/喪假證明';
+      syncInputsFromState();
+      updateAll(true);
+    }
+
+    function setProof(text) {
+      state.proofDoc = text;
+      document.getElementById('proofInput').value = text;
+      updateAll(true);
+    }
+
+    function applyQuickPreset(preset) {
+      const today = getTodayISO(0);
+      const tomorrow = getTodayISO(1);
+      if (preset === 'todayFull') {
+        state.startDate = today;
+        state.endDate = today;
+        state.startPeriod = 'flag';
+        state.endPeriod = '7';
+      } else if (preset === 'todayAM') {
+        state.startDate = today;
+        state.endDate = today;
+        state.startPeriod = 'flag';
+        state.endPeriod = '4';
+      } else if (preset === 'todayPM') {
+        state.startDate = today;
+        state.endDate = today;
+        state.startPeriod = 'noon';
+        state.endPeriod = '7';
+      } else if (preset === 'tomorrowFull') {
+        state.startDate = tomorrow;
+        state.endDate = tomorrow;
+        state.startPeriod = 'flag';
+        state.endPeriod = '7';
+      }
+      syncInputsFromState();
+      autoCalculateDuration();
+      syncInputsFromState();
+      updateAll(true);
+    }
+
+    function onDateOrPeriodChange() {
+      state.startDate = document.getElementById('startDateInput').value;
+      state.startPeriod = document.getElementById('startPeriodSelect').value;
+      state.endDate = document.getElementById('endDateInput').value;
+      state.endPeriod = document.getElementById('endPeriodSelect').value;
+
+      if (state.startDate && state.endDate && state.endDate < state.startDate) {
+        state.endDate = state.startDate;
+        document.getElementById('endDateInput').value = state.endDate;
+      }
+
+      autoCalculateDuration();
+      syncInputsFromState();
+      updateAll(true);
+    }
+
+    // 自動計算上課節數、升旗、午休與天數（自動排除週末）
+    function autoCalculateDuration() {
+      if (!state.startDate || !state.endDate) return;
+
+      const order = ['flag', '1', '2', '3', '4', 'noon', '5', '6', '7', '8'];
+      const sIdx = order.indexOf(state.startPeriod);
+      const eIdx = order.indexOf(state.endPeriod);
+
+      const startD = new Date(state.startDate + 'T00:00:00');
+      const endD = new Date(state.endDate + 'T00:00:00');
+      if (isNaN(startD.getTime()) || isNaN(endD.getTime()) || endD < startD) return;
+
+      let workDays = 0;
+      let flagTotal = 0;
+      let noonTotal = 0;
+      let classTotal = 0;
+
+      const cur = new Date(startD);
+      while (cur <= endD) {
+        const dayOfWeek = cur.getDay();
+        const isSingleDay = startD.getTime() === endD.getTime();
+        // 若單日剛好選在週末仍計算，多日則自動跳過六日
+        if (isSingleDay || (dayOfWeek !== 0 && dayOfWeek !== 6)) {
+          workDays++;
+          const from = cur.getTime() === startD.getTime() ? sIdx : 0;
+          const to = cur.getTime() === endD.getTime() ? eIdx : order.indexOf('7');
+          const safeTo = Math.max(from, to);
+
+          for (let i = from; i <= safeTo; i++) {
+            const slot = order[i];
+            if (slot === 'flag') flagTotal++;
+            else if (slot === 'noon') noonTotal++;
+            else classTotal++;
+          }
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+
+      const fullDays = Math.floor(classTotal / 7);
+      const remPeriods = classTotal % 7;
+
+      state.flagCount = String(flagTotal);
+      state.noonCount = String(noonTotal);
+      state.classPeriods = String(classTotal);
+
+      if (workDays === 1 && classTotal <= 4 && classTotal > 0) {
+        state.totalDays = '0.5';
+        state.totalPeriods = String(classTotal);
+      } else {
+        state.totalDays = String(fullDays > 0 ? fullDays : (classTotal > 0 ? 1 : 0));
+        state.totalPeriods = String(fullDays > 0 ? remPeriods : classTotal);
+      }
+    }
+
+    function updateRuleReminder() {
+      const box = document.getElementById('ruleReminderBox');
+      if (!box) return;
+      const days = parseFloat(state.totalDays) || 0;
+      let approver = '導師核准（1 日以內）';
+      if (days >= 3) approver = '學務主任核准（3 日以上）';
+      else if (days >= 2) approver = '生活輔導組長核准（2 日含以上）';
+
+      const notes = [`目前核准層級：<strong>${approver}</strong>。`];
+      if (state.reason === '病假' && days >= 2) {
+        notes.push('⚠ 2 日以上病假須檢附「醫師診斷證明文件」。');
+      } else if (state.reason === '事假') {
+        notes.push('📌 普通事假須事先請假（不准補請），並須有家長簽章證明。');
+      } else if (state.reason === '喪假') {
+        notes.push('📌 直系血親親喪至多給假 5 日，請檢附相關證明文件。');
+      }
+      box.innerHTML = notes.join('<br/>');
+    }
+
+    function updateAll(commitHistory = false, debounceHistory = false) {
+      renderThreePartForms();
+      updateRuleReminder();
+      saveFormStateToStorage();
+
+      if (commitHistory) {
+        clearTimeout(debounceTimer);
+        pushHistorySnapshot();
+      } else if (debounceHistory) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          pushHistorySnapshot();
+        }, 400);
+      }
+    }
+
+    function resetForm() {
+      const today = getTodayISO(0);
+      state.studentId = '';
+      state.studentName = '';
+      state.reason = '事假';
+      state.otherReason = '';
+      state.proofDoc = '家長簽章';
+      state.startDate = today;
+      state.endDate = today;
+      state.startPeriod = 'flag';
+      state.endPeriod = '7';
+      state.fillDate = today;
+      autoCalculateDuration();
+      syncInputsFromState();
+      updateAll(true);
+    }
+
+    function toggleRulesSheet(show) {
+      const rulesSheet = document.getElementById('rulesSheet');
+      const threePartSheet = document.getElementById('threePartSheet');
+      if (show) {
+        rulesSheet.classList.remove('hidden');
+        threePartSheet.classList.add('has-next-page');
+      } else {
+        rulesSheet.classList.add('hidden');
+        threePartSheet.classList.remove('has-next-page');
+      }
+    }
+
+    // 行動裝置切換編輯 / 預覽
+    let mobilePreviewMode = false;
+    function toggleMobileView() {
+      mobilePreviewMode = !mobilePreviewMode;
+      const editor = document.getElementById('editorSection');
+      const preview = document.getElementById('previewSection');
+      const btn = document.getElementById('mobileToggleBtn');
+      if (mobilePreviewMode) {
+        editor.classList.add('hidden', 'lg:block');
+        preview.classList.remove('hidden');
+        btn.textContent = '返回填寫';
+      } else {
+        editor.classList.remove('hidden');
+        btn.textContent = '切換預覽';
+      }
+    }
+
+    // ==================== 三階段連動下拉選單與名冊 UI ====================
+
+    function getClassKey(s) {
+      return `${s.division}-${s.grade}-${s.classNum}`;
+    }
+
+    function formatClassShortLabel(division, grade, classNum) {
+      const prefix = division === 'elementary' ? '小' : (division === 'junior' ? '國' : '高');
+      return `${prefix}${grade}-${classNum}`;
+    }
+
     function renderRosterUI() {
-      document.getElementById('rosterCountTopBadge').textContent = studentRoster.length;
-      document.getElementById('modalRosterTotalCount').textContent = studentRoster.length;
+      const topBadge = document.getElementById('rosterCountTopBadge');
+      const modalCount = document.getElementById('modalRosterCount');
+      if (topBadge) topBadge.textContent = studentRoster.length;
+      if (modalCount) modalCount.textContent = studentRoster.length;
 
       const emptyHint = document.getElementById('rosterEmptyHint');
-      const quickBox = document.getElementById('rosterQuickSelectorBox');
+      const quickArea = document.getElementById('rosterQuickSelectArea');
 
       if (studentRoster.length === 0) {
         emptyHint.classList.remove('hidden');
-        quickBox.classList.add('hidden');
-        return;
+        quickArea.classList.add('hidden');
+      } else {
+        emptyHint.classList.add('hidden');
+        quickArea.classList.remove('hidden');
+        populateCascadeGradeSelect();
       }
 
-      emptyHint.classList.add('hidden');
-      quickBox.classList.remove('hidden');
-
-      populateCascadeGradeSelect();
       syncManageModalClassFilter();
       renderManageRosterTable();
     }
 
-    // 第一階段：填充「部別 / 年級」下拉選單
-    function populateCascadeGradeSelect(preferredGradeKey = '') {
+    function populateCascadeGradeSelect(preferredGradeKey = null) {
       const gradeSelect = document.getElementById('cascadeGradeSelect');
-      const prevVal = preferredGradeKey || gradeSelect.value;
+      if (!gradeSelect) return;
 
+      const prevValue = preferredGradeKey || gradeSelect.value;
       const gradeMap = new Map();
+
       studentRoster.forEach(s => {
-        const gKey = `${s.division}-${s.grade}`;
-        if (!gradeMap.has(gKey)) {
-          const divLabel = s.division === 'junior' ? '國中部' : '高中部';
-          const gradeTitle = s.division === 'junior'
-            ? `${divLabel} ${s.grade}年級`
-            : `${divLabel} ${s.grade}年級`;
-          gradeMap.set(gKey, {
-            key: gKey,
+        const key = `${s.division}-${s.grade}`;
+        if (!gradeMap.has(key)) {
+          gradeMap.set(key, {
             division: s.division,
-            grade: s.grade,
-            label: gradeTitle,
+            grade: Number(s.grade),
+            label: `${getDivisionLabel(s.division)} ${s.grade}年級`,
             count: 0
           });
         }
-        gradeMap.get(gKey).count++;
+        gradeMap.get(key).count += 1;
       });
 
-      const gradeList = Array.from(gradeMap.values()).sort((a, b) => {
-        if (a.division !== b.division) return a.division.localeCompare(b.division);
-        return Number(a.grade) - Number(b.grade);
+      const entries = Array.from(gradeMap.entries()).sort((a, b) => {
+        const dDiff = getDivisionOrder(a[1].division) - getDivisionOrder(b[1].division);
+        if (dDiff !== 0) return dDiff;
+        return a[1].grade - b[1].grade;
       });
 
-      gradeSelect.innerHTML = gradeList.map(g =>
-        `<option value="${g.key}">${g.label} (${g.count}人)</option>`
-      ).join('');
+      gradeSelect.innerHTML = entries
+        .map(([key, info]) => `<option value="${key}">${info.label} (${info.count})</option>`)
+        .join('');
 
-      if (gradeList.some(g => g.key === prevVal)) {
-        gradeSelect.value = prevVal;
+      if (prevValue && gradeMap.has(prevValue)) {
+        gradeSelect.value = prevValue;
       }
 
       onCascadeGradeChange();
     }
 
-    // 第一階段變更 -> 更新第二階段「班級」下拉選單
-    function onCascadeGradeChange(preferredClassNum = '') {
+    function onCascadeGradeChange(preferredClassNum = null) {
       const gradeKey = document.getElementById('cascadeGradeSelect').value;
       const classSelect = document.getElementById('cascadeClassSelect');
+      if (!gradeKey || !classSelect) return;
+
+      const [division, grade] = gradeKey.split('-');
       const prevClass = preferredClassNum || classSelect.value;
-
-      if (!gradeKey) {
-        classSelect.innerHTML = '';
-        onCascadeClassChange();
-        return;
-      }
-
-      const [div, grade] = gradeKey.split('-');
       const classMap = new Map();
 
       studentRoster.forEach(s => {
-        if (s.division === div && String(s.grade) === String(grade)) {
-          const cNum = String(s.classNum);
-          classMap.set(cNum, (classMap.get(cNum) || 0) + 1);
+        if (s.division === division && String(s.grade) === String(grade)) {
+          classMap.set(s.classNum, (classMap.get(s.classNum) || 0) + 1);
         }
       });
 
-      const classList = Array.from(classMap.entries()).sort((a, b) => Number(a[0]) - Number(b[0]));
+      const classes = Array.from(classMap.entries()).sort((a, b) => Number(a[0]) - Number(b[0]));
+      classSelect.innerHTML = classes
+        .map(([cls, cnt]) => `<option value="${cls}">${cls} 班 (${cnt})</option>`)
+        .join('');
 
-      classSelect.innerHTML = classList.map(([cNum, count]) =>
-        `<option value="${cNum}">${cNum} 班 (${count}人)</option>`
-      ).join('');
-
-      if (classList.some(([cNum]) => cNum === String(prevClass))) {
+      if (prevClass && classMap.has(String(prevClass))) {
         classSelect.value = String(prevClass);
       }
 
       onCascadeClassChange();
     }
 
-    // 第二階段變更 -> 更新第三階段「座號 / 姓名」下拉選單
-    function onCascadeClassChange(preferredSeatNum = '') {
+    function onCascadeClassChange(preferredStudentIdx = null) {
       const gradeKey = document.getElementById('cascadeGradeSelect').value;
       const classNum = document.getElementById('cascadeClassSelect').value;
       const studentSelect = document.getElementById('cascadeStudentSelect');
+      if (!gradeKey || !classNum || !studentSelect) return;
 
-      if (!gradeKey || !classNum) {
-        studentSelect.innerHTML = '<option value="">-- 無資料 --</option>';
-        return;
-      }
-
-      const [div, grade] = gradeKey.split('-');
+      const [division, grade] = gradeKey.split('-');
       const students = studentRoster
-        .filter(s => s.division === div && String(s.grade) === String(grade) && String(s.classNum) === String(classNum))
+        .map((s, idx) => ({ ...s, _idx: idx }))
+        .filter(s => s.division === division && String(s.grade) === String(grade) && String(s.classNum) === String(classNum))
         .sort((a, b) => Number(a.seatNum) - Number(b.seatNum));
 
-      const optionsHtml = ['<option value="">-- 請選擇學生 --</option>'].concat(
-        students.map(s => {
-          const payload = encodeURIComponent(JSON.stringify(s));
-          return `<option value="${payload}" data-seat="${escapeHTML(s.seatNum)}">${escapeHTML(s.seatNum)}號 ${escapeHTML(s.name)}</option>`;
-        })
-      );
+      studentSelect.innerHTML = `<option value="">-- 請選擇學生 --</option>` + students
+        .map(s => `<option value="${s._idx}">${String(s.seatNum).padStart(2, '0')}號 ${escapeHTML(s.name)}</option>`)
+        .join('');
 
-      studentSelect.innerHTML = optionsHtml.join('');
-
-      if (preferredSeatNum) {
-        const targetOpt = Array.from(studentSelect.options).find(opt => opt.dataset.seat === String(preferredSeatNum));
-        if (targetOpt) {
-          studentSelect.value = targetOpt.value;
-        }
+      if (preferredStudentIdx !== null && students.some(s => String(s._idx) === String(preferredStudentIdx))) {
+        studentSelect.value = String(preferredStudentIdx);
       }
     }
 
-    // 第三階段點選學生 -> 立即帶入請假單
-    function onCascadeStudentSelect() {
-      const studentSelect = document.getElementById('cascadeStudentSelect');
-      const encoded = studentSelect.value;
-      if (!encoded) return;
-
-      try {
-        const s = JSON.parse(decodeURIComponent(encoded));
-        applyStudentFromRoster(s.division, s.grade, s.classNum, s.seatNum, s.studentId, s.name, false);
-      } catch (e) {
-        console.error('解析學生資料失敗', e);
-      }
+    function onCascadeStudentChange() {
+      const idxStr = document.getElementById('cascadeStudentSelect').value;
+      if (idxStr === '') return;
+      const s = studentRoster[Number(idxStr)];
+      if (!s) return;
+      applyStudentFromRoster(s.division, s.grade, s.classNum, s.seatNum, s.studentId, s.name, false);
     }
 
-    // 跨班搜尋框即時篩選並連動三階段選單
-    function onCascadeQuickSearch() {
-      const input = document.getElementById('rosterSearchInput');
-      const dropdown = document.getElementById('cascadeSearchDropdown');
-      const keyword = input.value.trim().toLowerCase();
+    function renderQuickSearchResults() {
+      const input = document.getElementById('rosterQuickSearch');
+      const dropdown = document.getElementById('quickSearchDropdown');
+      const q = (input.value || '').trim().toLowerCase();
 
-      if (!keyword) {
+      if (!q) {
         dropdown.classList.add('hidden');
         dropdown.innerHTML = '';
         return;
       }
 
-      const matched = studentRoster.filter(s => {
-        const text = `${s.seatNum} ${s.name} ${s.studentId} ${formatClassShortLabel(s.division, s.grade, s.classNum)}`.toLowerCase();
-        return text.includes(keyword);
-      }).slice(0, 20);
+      const matches = studentRoster
+        .map((s, idx) => ({ ...s, _idx: idx }))
+        .filter(s =>
+          s.name.toLowerCase().includes(q) ||
+          String(s.seatNum).includes(q) ||
+          String(s.studentId).toLowerCase().includes(q)
+        )
+        .slice(0, 20);
 
-      dropdown.classList.remove('hidden');
-
-      if (matched.length === 0) {
-        dropdown.innerHTML = '<div class="p-2.5 text-center text-[11px] text-slate-400">找不到符合的學生資料</div>';
-        return;
-      }
-
-      dropdown.innerHTML = matched.map(s => {
-        const classLabel = formatClassShortLabel(s.division, s.grade, s.classNum);
-        return `
-          <button type="button" onclick="selectFromCascadeSearch('${escapeHTML(s.division)}', '${escapeHTML(s.grade)}', '${escapeHTML(s.classNum)}', '${escapeHTML(s.seatNum)}', '${escapeHTML(s.studentId)}', '${escapeHTML(s.name)}')"
-            class="w-full px-3 py-1.5 text-left text-xs hover:bg-emerald-50 flex items-center justify-between transition cursor-pointer">
-            <span>
-              <span class="inline-block px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px] mr-1.5">${classLabel}</span>
-              <span class="font-bold">${escapeHTML(s.seatNum)}號</span>
-              <span class="font-semibold text-slate-800 ml-1">${escapeHTML(s.name)}</span>
-            </span>
-            <span class="text-[11px] text-slate-400 font-mono">${escapeHTML(s.studentId)}</span>
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="p-2.5 text-xs text-slate-400 text-center">找不到符合「${escapeHTML(q)}」的學生</div>`;
+      } else {
+        dropdown.innerHTML = matches.map(s => `
+          <button type="button" onclick="selectFromQuickSearch(${s._idx})" class="w-full px-3 py-2 text-left text-xs hover:bg-emerald-50 flex items-center justify-between transition cursor-pointer">
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${formatClassShortLabel(s.division, s.grade, s.classNum)}</span>
+              <span class="font-bold text-slate-800">${escapeHTML(s.seatNum)}號 ${escapeHTML(s.name)}</span>
+            </div>
+            <span class="text-[11px] font-mono text-slate-400">${escapeHTML(s.studentId)}</span>
           </button>
-        `;
-      }).join('');
+        `).join('');
+      }
+      dropdown.classList.remove('hidden');
     }
 
-    function selectFromCascadeSearch(division, grade, classNum, seatNum, studentId, name) {
-      document.getElementById('rosterSearchInput').value = '';
-      document.getElementById('cascadeSearchDropdown').classList.add('hidden');
-      applyStudentFromRoster(division, grade, classNum, seatNum, studentId, name, true);
+    function selectFromQuickSearch(idx) {
+      const s = studentRoster[idx];
+      if (!s) return;
+      document.getElementById('rosterQuickSearch').value = '';
+      document.getElementById('quickSearchDropdown').classList.add('hidden');
+      applyStudentFromRoster(s.division, s.grade, s.classNum, s.seatNum, s.studentId, s.name, true, idx);
     }
 
-    // 點擊名冊學生一鍵帶入請假單（並同步更新三階段下拉選單狀態）
-    function applyStudentFromRoster(division, grade, classNum, seatNum, studentId, name, syncCascade = true) {
-      state.division = division === 'junior' ? 'junior' : 'high';
-      state.grade = String(grade);
-      state.classNum = String(classNum);
-      state.seatNum = String(seatNum);
+    function applyStudentFromRoster(division, grade, classNum, seatNum, studentId, name, syncCascade = true, studentIdx = null) {
+      state.division = ['high', 'junior', 'elementary'].includes(division) ? division : 'high';
+      let normalizedGrade = normalizeNumericString(grade);
+      if (state.division === 'junior' && ['1', '2', '3'].includes(normalizedGrade)) {
+        normalizedGrade = String(Number(normalizedGrade) + 6);
+      }
+      state.grade = normalizedGrade || (state.division === 'junior' ? '7' : '1');
+      state.classNum = normalizeNumericString(classNum) || '1';
+      state.seatNum = normalizeNumericString(seatNum) || '1';
       state.studentId = String(studentId || '');
       state.studentName = String(name || '');
 
-      if (syncCascade) {
-        populateCascadeGradeSelect(`${state.division}-${state.grade}`);
-        onCascadeGradeChange(state.classNum);
-        onCascadeClassChange(state.seatNum);
-      }
-
       syncInputsFromState();
       updateAll(true);
+
+      if (syncCascade && studentRoster.length > 0) {
+        const gKey = `${state.division}-${state.grade}`;
+        populateCascadeGradeSelect(gKey);
+        onCascadeGradeChange(state.classNum);
+        if (studentIdx !== null) {
+          onCascadeClassChange(studentIdx);
+        }
+      }
     }
 
-    // 開啟與關閉名冊管理 Modal
+    // ==================== 班級名冊管理 Modal ====================
+
     function openRosterModal() {
+      hideModalToast();
       document.getElementById('rosterModal').classList.remove('hidden');
-      renderManageRosterTable();
+      renderRosterUI();
     }
 
     function closeRosterModal() {
       document.getElementById('rosterModal').classList.add('hidden');
-      hideModalToast();
     }
 
-    function switchRosterTab(tab) {
-      const pasteTab = document.getElementById('rosterTabPaste');
-      const manageTab = document.getElementById('rosterTabManage');
-      const pasteBtn = document.getElementById('tabPasteBtn');
+    function switchRosterModalTab(tab) {
+      const importDiv = document.getElementById('rosterTabImport');
+      const manageDiv = document.getElementById('rosterTabManage');
+      const importBtn = document.getElementById('tabImportBtn');
       const manageBtn = document.getElementById('tabManageBtn');
 
-      if (tab === 'paste') {
-        pasteTab.classList.remove('hidden');
-        manageTab.classList.add('hidden');
-        pasteBtn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px';
-        manageBtn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900';
+      if (tab === 'import') {
+        importDiv.classList.remove('hidden');
+        manageDiv.classList.add('hidden');
+        importBtn.className = 'px-4 py-2 rounded-t-xl text-xs font-bold bg-white text-emerald-800 border-t border-x border-slate-200 -mb-px cursor-pointer';
+        manageBtn.className = 'px-4 py-2 rounded-t-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer';
       } else {
-        pasteTab.classList.add('hidden');
-        manageTab.classList.remove('hidden');
-        manageBtn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-bold bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px';
-        pasteBtn.className = 'px-4 py-2 rounded-t-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900';
+        importDiv.classList.add('hidden');
+        manageDiv.classList.remove('hidden');
+        manageBtn.className = 'px-4 py-2 rounded-t-xl text-xs font-bold bg-white text-emerald-800 border-t border-x border-slate-200 -mb-px cursor-pointer';
+        importBtn.className = 'px-4 py-2 rounded-t-xl text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer';
+        syncManageModalClassFilter();
         renderManageRosterTable();
       }
     }
 
-    // 下載 Excel 匯入範本 (.csv with UTF-8 BOM)
+    function showModalToast(msg, type = 'success') {
+      const el = document.getElementById('modalToast');
+      el.textContent = msg;
+      el.className = type === 'error'
+        ? 'mx-5 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200'
+        : 'mx-5 mt-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      el.classList.remove('hidden');
+    }
+
+    function hideModalToast() {
+      const el = document.getElementById('modalToast');
+      if (el) el.classList.add('hidden');
+    }
+
     function downloadRosterTemplate() {
       const csvContent = [
         '部別,年級,班級,座號,學號,姓名',
         '高中部,1,1,1,113001,王小明',
-        '高中部,1,1,2,113002,陳美玲',
         '高中部,2,3,15,112315,張宇軒',
-        '國中部,7,2,8,113208,林詩涵'
+        '國中部,7,2,8,113208,林詩涵',
+        '國小部,3,1,5,113305,陳小華',
+        '國小部,6,2,12,110612,黃宥辰'
       ].join('\r\n');
 
+      const fileName = `${schoolSettings.schoolName || DEFAULT_SCHOOL_NAME}_班級名冊匯入範本.csv`;
       const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = '麥寮高中_班級名冊匯入範本.csv';
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      showModalToast('已下載「麥寮高中_班級名冊匯入範本.csv」，可用 Excel 編輯後直接複製貼上或匯入！', 'success');
+      showModalToast(`已下載「${fileName}」（含高中、國中、國小部範例），可用 Excel 編輯後直接複製貼上或匯入！`, 'success');
     }
 
-    // 填入範例資料至快貼框
     function fillSamplePasteText() {
       const sample = [
         '部別\t年級\t班級\t座號\t學號\t姓名',
         '高中部\t1\t1\t1\t113001\t王小明',
         '高中部\t1\t1\t2\t113002\t陳美玲',
-        '高中部\t1\t1\t3\t113003\t李冠宇',
-        '國中部\t7\t1\t1\t113701\t林佳穎'
+        '國中部\t7\t1\t1\t113701\t林佳穎',
+        '國小部\t3\t2\t5\t113305\t張小華',
+        '國小部\t6\t1\t12\t110612\t黃宥辰'
       ].join('\n');
       document.getElementById('pasteRosterTextarea').value = sample;
       previewPastedRoster();
     }
 
-    function clearPasteInput() {
-      document.getElementById('pasteRosterTextarea').value = '';
-      parsedPreviewList = [];
-      renderParsedPreviewTable();
+    function handleRosterFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const buffer = e.target.result;
+        let text = new TextDecoder('utf-8').decode(buffer);
+        // 若偵測到大量亂碼替代字元，改用 Big5 解碼
+        if ((text.match(/\uFFFD/g) || []).length > 3) {
+          try {
+            text = new TextDecoder('big5').decode(buffer);
+          } catch (err) {
+            console.warn('Big5 解碼不支援', err);
+          }
+        }
+        document.getElementById('pasteRosterTextarea').value = text.replace(/^\uFEFF/, '');
+        previewPastedRoster();
+        showModalToast(`已讀取檔案「${file.name}」，請確認下方解析預覽後點擊「確認匯入名冊」。`, 'success');
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
     }
 
-    // 解析貼上或上傳的文字內容（支援 Tab、逗號、自動過濾標題列）
     function parseRosterRawText(rawText) {
-      if (!rawText || !rawText.trim()) return [];
-      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const results = [];
+      const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const result = [];
 
       lines.forEach((line, idx) => {
-        // 偵測分隔符（優先 Tab，其次逗號）
-        const cols = line.includes('\t')
-          ? line.split('\t').map(c => c.trim())
-          : line.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+        const sep = line.includes('\t') ? '\t' : ',';
+        const cols = line.split(sep).map(c => c.replace(/^"|"$/g, '').trim());
 
-        if (cols.length < 2) return;
-
-        // 略過標題列
         if (idx === 0 && (cols.includes('姓名') || cols.includes('座號') || cols.includes('學號'))) {
           return;
         }
 
-        let division = 'high';
+        let division = state.division || 'high';
         let grade = state.grade || '1';
         let classNum = state.classNum || '1';
         let seatNum = '';
@@ -1599,112 +1782,85 @@
         let name = '';
 
         if (cols.length >= 6) {
-          // 完整 6 欄：部別, 年級, 班級, 座號, 學號, 姓名
-          division = cols[0].includes('國') ? 'junior' : 'high';
-          grade = cols[1].replace(/\D/g, '') || (division === 'junior' ? '7' : '1');
-          classNum = cols[2].replace(/\D/g, '') || '1';
-          seatNum = cols[3].replace(/\D/g, '') || '1';
+          division = detectDivisionFromText(cols[0]);
+          grade = normalizeNumericString(cols[1]) || (division === 'junior' ? '7' : '1');
+          if (division === 'junior' && ['1', '2', '3'].includes(grade)) {
+            grade = String(Number(grade) + 6);
+          }
+          classNum = normalizeNumericString(cols[2]) || '1';
+          seatNum = normalizeNumericString(cols[3]) || '1';
           studentId = cols[4];
           name = cols[5];
         } else if (cols.length === 5) {
-          // 5 欄：年級, 班級, 座號, 學號, 姓名（依年級 >=7 自動判斷國中部）
-          grade = cols[0].replace(/\D/g, '') || '1';
-          division = Number(grade) >= 7 ? 'junior' : 'high';
-          classNum = cols[1].replace(/\D/g, '') || '1';
-          seatNum = cols[2].replace(/\D/g, '') || '1';
+          grade = normalizeNumericString(cols[0]) || '1';
+          const gradeNum = Number(grade);
+          if (gradeNum >= 7) {
+            division = 'junior';
+          } else if (gradeNum >= 4 && gradeNum <= 6) {
+            division = 'elementary';
+          } else {
+            division = state.division === 'elementary' ? 'elementary' : 'high';
+          }
+          classNum = normalizeNumericString(cols[1]) || '1';
+          seatNum = normalizeNumericString(cols[2]) || '1';
           studentId = cols[3];
           name = cols[4];
         } else if (cols.length === 3) {
-          // 精簡 3 欄（沿用目前選定部別與年班）：座號, 學號, 姓名
-          seatNum = cols[0].replace(/\D/g, '') || '1';
+          seatNum = normalizeNumericString(cols[0]) || '1';
           studentId = cols[1];
           name = cols[2];
         } else if (cols.length === 2) {
-          // 精簡 2 欄（沿用目前選定部別與年班）：座號, 姓名
-          seatNum = cols[0].replace(/\D/g, '') || '1';
+          seatNum = normalizeNumericString(cols[0]) || '1';
           name = cols[1];
         }
 
         if (name) {
-          results.push({
-            division,
-            grade: String(grade),
-            classNum: String(classNum),
-            seatNum: String(seatNum),
-            studentId: String(studentId || ''),
-            name: String(name)
-          });
+          result.push({ division, grade, classNum, seatNum, studentId, name });
         }
       });
 
-      return results;
+      return result;
     }
 
     function previewPastedRoster() {
       const raw = document.getElementById('pasteRosterTextarea').value;
       parsedPreviewList = parseRosterRawText(raw);
-      renderParsedPreviewTable();
-    }
 
-    function renderParsedPreviewTable() {
-      const tbody = document.getElementById('parsedPreviewTbody');
-      document.getElementById('parsedPreviewCount').textContent = parsedPreviewList.length;
+      const box = document.getElementById('pastePreviewBox');
+      const countSpan = document.getElementById('parsedCountSpan');
+      const tbody = document.getElementById('pastePreviewTableBody');
 
       if (parsedPreviewList.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">貼上資料或選擇檔案後，此處將即時顯示解析結果</td></tr>';
+        box.classList.add('hidden');
         return;
       }
 
+      countSpan.textContent = parsedPreviewList.length;
       tbody.innerHTML = parsedPreviewList.map(s => `
         <tr class="hover:bg-slate-50">
-          <td class="p-2">${s.division === 'junior' ? '國中部' : '高中部'}</td>
+          <td class="p-2">${getDivisionLabel(s.division)}</td>
           <td class="p-2">${escapeHTML(s.grade)}年${escapeHTML(s.classNum)}班</td>
           <td class="p-2 font-bold">${escapeHTML(s.seatNum)}</td>
           <td class="p-2 font-mono">${escapeHTML(s.studentId)}</td>
           <td class="p-2 font-bold text-slate-800">${escapeHTML(s.name)}</td>
         </tr>
       `).join('');
+
+      box.classList.remove('hidden');
     }
 
-    // 處理 CSV / TXT 檔案上傳（自動偵測 UTF-8 / Big5 編碼）
-    function handleRosterFileUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const buffer = e.target.result;
-        let text = '';
-        try {
-          // 優先嘗試嚴格 UTF-8 解碼
-          const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
-          text = utf8Decoder.decode(buffer);
-        } catch (err) {
-          // 若非 UTF-8 則自動切換 Big5（繁體中文 Excel 預設編碼）
-          const big5Decoder = new TextDecoder('big5');
-          text = big5Decoder.decode(buffer);
-        }
-
-        document.getElementById('pasteRosterTextarea').value = text;
-        previewPastedRoster();
-        showModalToast(`已讀取檔案「${file.name}」，解析出 ${parsedPreviewList.length} 筆學生資料，請確認後點擊「確認匯入至名冊」。`, 'info');
-        event.target.value = '';
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    // 確認將解析結果寫入名冊庫
-    function commitParsedRoster() {
+    function confirmImportRoster() {
       if (parsedPreviewList.length === 0) {
-        showModalToast('目前沒有可匯入的有效資料，請先貼上或選擇檔案！', 'error');
+        showModalToast('沒有可匯入的有效學生資料，請確認格式。', 'error');
         return;
       }
 
-      const mode = document.querySelector('input[name="importMode"]:checked').value;
+      const modeEl = document.querySelector('input[name="importMode"]:checked');
+      const mode = modeEl ? modeEl.value : 'append';
+
       if (mode === 'replace') {
         studentRoster = [...parsedPreviewList];
       } else {
-        // 附加合併：依「部別+年級+班級+座號」去重覆蓋
         const map = new Map();
         studentRoster.forEach(s => {
           map.set(`${s.division}-${s.grade}-${s.classNum}-${s.seatNum}`, s);
@@ -1715,25 +1871,23 @@
         studentRoster = Array.from(map.values());
       }
 
-      // 依部別、年級、班級、座號排序
       studentRoster.sort((a, b) => {
-        if (a.division !== b.division) return a.division.localeCompare(b.division);
+        if (a.division !== b.division) return getDivisionOrder(a.division) - getDivisionOrder(b.division);
         if (Number(a.grade) !== Number(b.grade)) return Number(a.grade) - Number(b.grade);
         if (Number(a.classNum) !== Number(b.classNum)) return Number(a.classNum) - Number(b.classNum);
         return Number(a.seatNum) - Number(b.seatNum);
       });
 
       saveRosterToStorage();
-      // 若匯入包含新班級，自動將三階段選單定位到第一筆匯入的年班
-      if (parsedPreviewList.length > 0) {
-        const first = parsedPreviewList[0];
-        populateCascadeGradeSelect(`${first.division}-${first.grade}`);
-        onCascadeGradeChange(first.classNum);
-      }
-      showModalToast(`成功匯入 ${parsedPreviewList.length} 筆資料！目前名冊共有 ${studentRoster.length} 位學生。`, 'success');
+      renderRosterUI();
+
+      const importedCount = parsedPreviewList.length;
+      document.getElementById('pasteRosterTextarea').value = '';
+      parsedPreviewList = [];
+      document.getElementById('pastePreviewBox').classList.add('hidden');
+      showModalToast(`成功匯入 ${importedCount} 筆資料！目前名冊共有 ${studentRoster.length} 位學生。`, 'success');
     }
 
-    // 同步管理視窗內的班級篩選下拉選單
     function syncManageModalClassFilter() {
       const filterEl = document.getElementById('manageModalClassFilter');
       if (!filterEl) return;
@@ -1741,200 +1895,79 @@
       const map = new Map();
       studentRoster.forEach(s => {
         const key = getClassKey(s);
-        const divName = s.division === 'junior' ? '國中部' : '高中部';
-        map.set(key, `${divName} ${s.grade}年${s.classNum}班`);
+        map.set(key, `${getDivisionLabel(s.division)} ${s.grade}年${s.classNum}班`);
       });
 
-      filterEl.innerHTML = `<option value="ALL">全部班級 (${studentRoster.length} 人)</option>`;
-      Array.from(map.entries()).forEach(([key, label]) => {
-        const count = studentRoster.filter(s => getClassKey(s) === key).length;
-        const opt = document.createElement('option');
-        opt.value = key;
-        opt.textContent = `${label} (${count} 人)`;
-        filterEl.appendChild(opt);
-      });
+      filterEl.innerHTML = `<option value="ALL">全部班級 (${studentRoster.length})</option>` +
+        Array.from(map.entries()).map(([k, label]) => `<option value="${k}">${label}</option>`).join('');
 
-      if (map.has(prev)) {
+      if (prev && (prev === 'ALL' || map.has(prev))) {
         filterEl.value = prev;
       }
     }
 
-    // 渲染名冊管理表格
     function renderManageRosterTable() {
-      const tbody = document.getElementById('manageRosterTbody');
-      const filterEl = document.getElementById('manageModalClassFilter');
+      const filterVal = document.getElementById('manageModalClassFilter').value || 'ALL';
       const deleteClassBtn = document.getElementById('deleteClassBtn');
-      if (!tbody) return;
+      const tbody = document.getElementById('manageRosterTableBody');
 
-      const selectedKey = filterEl ? filterEl.value : 'ALL';
-      if (deleteClassBtn) {
-        if (selectedKey !== 'ALL' && studentRoster.some(s => getClassKey(s) === selectedKey)) {
-          deleteClassBtn.classList.remove('hidden');
-        } else {
-          deleteClassBtn.classList.add('hidden');
-        }
+      if (filterVal !== 'ALL') {
+        deleteClassBtn.classList.remove('hidden');
+      } else {
+        deleteClassBtn.classList.add('hidden');
       }
 
       const listWithIndex = studentRoster
-        .map((s, idx) => ({ ...s, _origIndex: idx }))
-        .filter(s => selectedKey === 'ALL' || getClassKey(s) === selectedKey);
+        .map((s, idx) => ({ ...s, _idx: idx }))
+        .filter(s => filterVal === 'ALL' || getClassKey(s) === filterVal);
 
       if (listWithIndex.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-400">目前尚無任何符合條件的班級名冊資料</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">目前尚無名冊資料</td></tr>`;
         return;
       }
 
       tbody.innerHTML = listWithIndex.map(s => `
         <tr class="hover:bg-slate-50">
-          <td class="p-2.5">${s.division === 'junior' ? '國中部' : '高中部'}</td>
+          <td class="p-2.5">${getDivisionLabel(s.division)}</td>
           <td class="p-2.5">${escapeHTML(s.grade)} 年級</td>
           <td class="p-2.5">${escapeHTML(s.classNum)} 班</td>
           <td class="p-2.5 font-bold">${escapeHTML(s.seatNum)} 號</td>
-          <td class="p-2.5 font-mono">${escapeHTML(s.studentId)}</td>
-          <td class="p-2.5 font-bold text-slate-900">${escapeHTML(s.name)}</td>
-          <td class="p-2.5 text-right space-x-1.5">
-            <button type="button" onclick="applyAndCloseModal(${s._origIndex})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-semibold transition">帶入表單</button>
-            <button type="button" onclick="deleteRosterItem(${s._origIndex})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white font-semibold transition">刪除</button>
+          <td class="p-2.5 font-mono text-slate-600">${escapeHTML(s.studentId)}</td>
+          <td class="p-2.5 font-bold text-slate-800">${escapeHTML(s.name)}</td>
+          <td class="p-2.5 text-right">
+            <button type="button" onclick="deleteSingleStudent(${s._idx})" class="text-rose-600 hover:underline font-semibold cursor-pointer">刪除</button>
           </td>
         </tr>
       `).join('');
     }
 
+    function deleteSingleStudent(idx) {
+      studentRoster.splice(idx, 1);
+      saveRosterToStorage();
+      renderRosterUI();
+    }
+
     function deleteSelectedClassRoster() {
-      const filterEl = document.getElementById('manageModalClassFilter');
-      const key = filterEl ? filterEl.value : 'ALL';
-      if (key === 'ALL') return;
-      const beforeCount = studentRoster.length;
-      studentRoster = studentRoster.filter(s => getClassKey(s) !== key);
-      const removed = beforeCount - studentRoster.length;
-      filterEl.value = 'ALL';
+      const filterVal = document.getElementById('manageModalClassFilter').value;
+      if (!filterVal || filterVal === 'ALL') return;
+      studentRoster = studentRoster.filter(s => getClassKey(s) !== filterVal);
       saveRosterToStorage();
-      showModalToast(`已移除該班級共 ${removed} 筆學生資料。`, 'info');
-    }
-
-    function applyAndCloseModal(index) {
-      const s = studentRoster[index];
-      if (!s) return;
-      applyStudentFromRoster(s.division, s.grade, s.classNum, s.seatNum, s.studentId, s.name);
-      closeRosterModal();
-    }
-
-    function deleteRosterItem(index) {
-      studentRoster.splice(index, 1);
-      saveRosterToStorage();
+      renderRosterUI();
+      showModalToast('已刪除選定班級之名冊資料。', 'success');
     }
 
     function clearAllRoster() {
       studentRoster = [];
       saveRosterToStorage();
-      showModalToast('已清空所有班級名冊資料。', 'info');
+      renderRosterUI();
+      showModalToast('已清空全部班級名冊。', 'success');
     }
 
-    function showModalToast(msg, type = 'info') {
-      const toast = document.getElementById('modalToast');
-      toast.textContent = msg;
-      toast.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200', 'bg-indigo-50', 'text-indigo-800', 'border-indigo-200');
-      toast.classList.add('border');
+    // ==================== 右側 A4 滿版三聯單渲染 ====================
 
-      if (type === 'success') {
-        toast.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
-      } else if (type === 'error') {
-        toast.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
-      } else {
-        toast.classList.add('bg-indigo-50', 'text-indigo-800', 'border-indigo-200');
-      }
-    }
-
-    function hideModalToast() {
-      document.getElementById('modalToast').classList.add('hidden');
-    }
-
-    // 西元日期轉民國年月日物件
-    function toROCDate(isoDate) {
-      if (!isoDate) return { y: '　', m: '　', d: '　' };
-      const parts = isoDate.split('-');
-      if (parts.length !== 3) return { y: '　', m: '　', d: '　' };
-      const rocYear = parseInt(parts[0], 10) - 1911;
-      const month = parseInt(parts[1], 10);
-      const day = parseInt(parts[2], 10);
-      return {
-        y: String(rocYear),
-        m: String(month),
-        d: String(day)
-      };
-    }
-
-    // HTML 跳脫防 XSS
-    function escapeHTML(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // 讀取所有輸入並渲染右側三聯單
-    function updateAll() {
-      state.grade = document.getElementById('gradeSelect').value;
-      state.classNum = document.getElementById('classSelect').value;
-      state.seatNum = document.getElementById('seatSelect').value;
-      state.studentId = document.getElementById('studentIdInput').value.trim();
-      state.studentName = document.getElementById('studentNameInput').value.trim();
-      state.otherReason = document.getElementById('otherReasonInput').value.trim();
-
-      state.startDate = document.getElementById('startDate').value;
-      state.startMeridiem = document.getElementById('startMeridiem').value;
-      state.startPeriod = document.getElementById('startPeriod').value;
-      state.endDate = document.getElementById('endDate').value;
-      state.endMeridiem = document.getElementById('endMeridiem').value;
-      state.endPeriod = document.getElementById('endPeriod').value;
-
-      state.countClass = document.getElementById('countClass').value;
-      state.countFlag = document.getElementById('countFlag').value;
-      state.countNap = document.getElementById('countNap').value;
-      state.totalDays = document.getElementById('totalDays').value;
-      state.totalPeriods = document.getElementById('totalPeriods').value;
-
-      state.proof = document.getElementById('proofInput').value.trim();
-      state.fillDate = document.getElementById('fillDate').value;
-
-      updateRuleAdvisor();
-      renderThreePartForms();
-    }
-
-    // 更新左側核准層級與校規提示
-    function updateRuleAdvisor() {
-      const days = parseFloat(state.totalDays) || 0;
-      const badgeEl = document.getElementById('approverBadgeText');
-      const hintEl = document.getElementById('ruleHintText');
-
-      if (days <= 1) {
-        badgeEl.textContent = '核准層級判定：導師（1日以內）';
-      } else if (days <= 2) {
-        badgeEl.textContent = '核准層級判定：生活輔導組長（2日含以上）';
-      } else {
-        badgeEl.textContent = '核准層級判定：學務主任（3日以上）';
-      }
-
-      if (state.reason === '病假') {
-        if (days >= 2) {
-          hintEl.textContent = '規則第 3、4 條：2日以上之病假需檢具「醫師診斷證明文件」；補請假須於返校後 3 日內完成。';
-        } else {
-          hintEl.textContent = '規則第 3 條：病假須於返校後 3 日內完成補請假手續，逾時不予受理（建議附上就醫收據或證明）。';
-        }
-      } else if (state.reason === '事假') {
-        hintEl.textContent = '規則第 3、4 條：普通事假秉持「事先請假」為原則，不准補請；且事假需有家長簽章證明。';
-      } else if (state.reason === '喪假') {
-        hintEl.textContent = '規則第 1 條：學生如遇親喪（限直系血親，至多給假 5.0 日），須檢附訃聞或相關證明文件。';
-      } else {
-        hintEl.textContent = '規則第 2、6 條：請假手續須事先辦理並檢附證明文件，層轉核准且經生輔組登記後，方准離校。';
-      }
-    }
-
-    // 渲染三聯單 HTML
     function renderThreePartForms() {
       const container = document.getElementById('threePartSheet');
+      const schoolName = escapeHTML(schoolSettings.schoolName || DEFAULT_SCHOOL_NAME);
       const sROC = toROCDate(state.startDate);
       const eROC = toROCDate(state.endDate);
       const fROC = toROCDate(state.fillDate);
@@ -1942,216 +1975,165 @@
 
       const highCheck = state.division === 'high' ? '☑' : '☐';
       const juniorCheck = state.division === 'junior' ? '☑' : '☐';
+      const elemCheck = state.division === 'elementary' ? '☑' : '☐';
 
       const rPersonal = state.reason === '事假' ? '☑' : '☐';
       const rSick = state.reason === '病假' ? '☑' : '☐';
-      const rBereavement = state.reason === '喪假' ? '☑' : '☐';
+      const rFuneral = state.reason === '喪假' ? '☑' : '☐';
       const rOther = state.reason === '其他' ? '☑' : '☐';
+      const otherText = state.reason === '其他' ? escapeHTML(state.otherReason) : '';
 
-      const approver1Class = days <= 1 ? 'approver-active' : '';
-      const approver2Class = (days > 1 && days < 3) ? 'approver-active' : '';
-      const approver3Class = days >= 3 ? 'approver-active' : '';
+      const approveTeacher = days > 0 && days < 2 ? 'approval-active' : '';
+      const approveChief = days >= 2 && days < 3 ? 'approval-active' : '';
+      const approveDirector = days >= 3 ? 'approval-active' : '';
 
-      const htmlParts = SLIP_CONFIGS.map((slip, index) => {
-        const divider = index < SLIP_CONFIGS.length - 1
-          ? `<div class="cut-line"></div>`
-          : '';
+      const slips = [
+        { leftLabel: '本聯送學務處登記', rightLabel: '' },
+        { leftLabel: '本聯由導師自存', rightLabel: '' },
+        { leftLabel: '本聯學生外出時使用，家長簽名後繳回學務處', rightLabel: '學務處登記後本聯學生留存' }
+      ];
 
-        return `
-          <div class="slip-container">
-            <!-- 左側直書聯單用途說明 -->
-            <div class="w-[27px] shrink-0 flex items-center justify-center border border-black bg-gray-50/60 py-0.5">
-              <span class="vertical-text text-[10.5px] font-bold leading-none text-center whitespace-nowrap">${slip.sideText}</span>
-            </div>
-
-            <!-- 主要公文表格 -->
-            <div class="flex-1 min-w-0 flex flex-col">
-              <div class="text-center font-bold text-[15.5px] tracking-[0.24em] leading-tight mb-1 shrink-0">
-                雲林縣立麥寮高級中學學生請假單
-              </div>
-
-              <table class="official-table leave-table">
-                <colgroup>
-                  <col style="width: 78px;" />
-                  <col style="width: 24%;" />
-                  <col style="width: 27%;" />
-                  <col style="width: auto;" />
-                </colgroup>
-                <tbody>
-                  <!-- 第 1 列：部別、班級、學號座號、姓名 -->
-                  <tr>
-                    <td class="text-center font-semibold px-1">
-                      <div class="leading-tight">${highCheck} 高中部</div>
-                      <div class="leading-tight mt-0.5">${juniorCheck} 國中部</div>
-                    </td>
-                    <td class="text-center">
-                      <span class="font-semibold">班級：</span>
-                      <span class="underline decoration-dotted underline-offset-2 font-bold px-0.5">${escapeHTML(state.grade)}</span> 年
-                      <span class="underline decoration-dotted underline-offset-2 font-bold px-0.5">${escapeHTML(state.classNum)}</span> 班
-                    </td>
-                    <td>
-                      <div class="leading-tight"><span class="font-semibold">學號：</span><span class="font-bold tracking-wider">${escapeHTML(state.studentId)}</span></div>
-                      <div class="leading-tight mt-0.5"><span class="font-semibold">座號：</span><span class="font-bold">${escapeHTML(state.seatNum)}</span> 號</div>
-                    </td>
-                    <td>
-                      <span class="font-semibold">姓名：</span>
-                      <span class="font-bold text-[14px] tracking-widest">${escapeHTML(state.studentName)}</span>
-                    </td>
-                  </tr>
-
-                  <!-- 第 2 列：請假事由 -->
-                  <tr>
-                    <td class="text-center font-semibold">請假事由</td>
-                    <td colspan="3">
-                      <span>${rPersonal} 事假、</span>
-                      <span>${rSick} 病假、</span>
-                      <span>${rBereavement} 喪假、</span>
-                      <span>${rOther} 其他：</span>
-                      <span class="font-bold underline decoration-dotted underline-offset-2">${state.reason === '其他' ? escapeHTML(state.otherReason) : ''}</span>
-                    </td>
-                  </tr>
-
-                  <!-- 第 3 列：請假起迄日期與節次、證明與家長簽名 -->
-                  <tr>
-                    <td class="text-center font-semibold">請假起迄<br/>日　　期</td>
-                    <td colspan="2" class="leading-snug">
-                      <div>
-                        自 <span class="font-bold px-0.5">${sROC.y}</span> 年
-                        <span class="font-bold px-0.5">${sROC.m}</span> 月
-                        <span class="font-bold px-0.5">${sROC.d}</span> 日
-                        <span class="font-bold px-0.5">${escapeHTML(state.startMeridiem)}</span> 午第
-                        <span class="font-bold px-0.5">${escapeHTML(state.startPeriod)}</span> 節起
-                      </div>
-                      <div class="mt-1">
-                        至 <span class="font-bold px-0.5">${eROC.y}</span> 年
-                        <span class="font-bold px-0.5">${eROC.m}</span> 月
-                        <span class="font-bold px-0.5">${eROC.d}</span> 日
-                        <span class="font-bold px-0.5">${escapeHTML(state.endMeridiem)}</span> 午第
-                        <span class="font-bold px-0.5">${escapeHTML(state.endPeriod)}</span> 節止
-                      </div>
-                    </td>
-                    <td class="align-top py-1">
-                      <div class="leading-tight pb-1">
-                        <span class="font-semibold">檢附證明文件：</span>
-                        <span class="font-bold">${escapeHTML(state.proof)}</span>
-                      </div>
-                      <div class="pt-1 pb-2 border-t border-dotted border-gray-400 leading-tight">
-                        <span class="font-semibold">家長簽名：</span>
-                      </div>
-                    </td>
-                  </tr>
-
-                  <!-- 第 4 列：請假節數統計 -->
-                  <tr>
-                    <td class="text-center font-semibold">請假節數</td>
-                    <td colspan="3">
-                      <div class="flex flex-wrap items-center justify-between gap-1">
-                        <span>
-                          上課節數：<span class="font-bold underline px-0.5">${escapeHTML(state.countClass)}</span> 節　
-                          升旗：<span class="font-bold underline px-0.5">${escapeHTML(state.countFlag)}</span> 次　
-                          午休：<span class="font-bold underline px-0.5">${escapeHTML(state.countNap)}</span> 次
-                        </span>
-                        <span class="font-semibold">
-                          共計 <span class="font-bold underline px-1 text-[13.5px]">${escapeHTML(state.totalDays)}</span> 天
-                          <span class="font-bold underline px-1 text-[13.5px]">${escapeHTML(state.totalPeriods)}</span> 節
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-
-                  <!-- 第 5 列：登錄者核章 -->
-                  <tr>
-                    <td class="text-center font-semibold">登錄者</td>
-                    <td class="text-center py-1 ${approver1Class}">
-                      <div class="text-[12px]">導師 (1日以內)</div>
-                      <div class="h-4"></div>
-                    </td>
-                    <td class="text-center py-1 ${approver2Class}">
-                      <div class="text-[12px]">生活輔導組長 (2日含以上)</div>
-                      <div class="h-4"></div>
-                    </td>
-                    <td class="text-center py-1 ${approver3Class}">
-                      <div class="text-[12px]">學務主任 (3日以上)</div>
-                      <div class="h-4"></div>
-                    </td>
-                  </tr>
-
-                  <!-- 第 6 列：填寫日期 -->
-                  <tr>
-                    <td colspan="4" class="text-right pr-5 py-1 font-semibold tracking-wider leading-tight">
-                      中華民國 <span class="font-bold px-1">${fROC.y}</span> 年
-                      <span class="font-bold px-1">${fROC.m}</span> 月
-                      <span class="font-bold px-1">${fROC.d}</span> 日填寫
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            ${slip.extraRightNote ? `
-              <!-- 第三聯右側直書學生留存說明 -->
-              <div class="w-[25px] shrink-0 flex items-center justify-center border border-black bg-gray-50/60 py-0.5">
-                <span class="vertical-text text-[10.5px] font-bold leading-none text-center whitespace-nowrap">${slip.extraRightNote}</span>
-              </div>
-            ` : ''}
+      container.innerHTML = slips.map((slip, index) => `
+        <div class="slip-container">
+          <!-- 左側直書用途欄 -->
+          <div class="vertical-label vertical-label-left ${slip.leftLabel.length > 10 ? 'text-[9.5px] tracking-tight' : ''}">
+            ${slip.leftLabel}
           </div>
-          ${divider}
-        `;
-      }).join('');
 
-      container.innerHTML = htmlParts;
+          <!-- 主要公文表格 -->
+          <div class="flex-1 min-w-0 flex flex-col">
+            <div class="text-center font-bold text-[15.5px] tracking-[0.22em] leading-tight mb-1 shrink-0">
+              ${schoolName}學生請假單
+            </div>
+
+            <table class="official-table">
+              <colgroup>
+                <col style="width: 78px;" />
+                <col style="width: 24%;" />
+                <col style="width: 27%;" />
+                <col style="width: auto;" />
+              </colgroup>
+              <tbody>
+                <!-- 第 1 列：部別、班級、學號座號、姓名 -->
+                <tr>
+                  <td class="text-center font-semibold px-1 text-[11px]">
+                    <div class="leading-tight">${highCheck} 高中部</div>
+                    <div class="leading-tight">${juniorCheck} 國中部</div>
+                    <div class="leading-tight">${elemCheck} 國小部</div>
+                  </td>
+                  <td class="text-center">
+                    <div class="text-[11px] text-gray-700 leading-tight">班級</div>
+                    <div class="font-bold text-[13.5px] mt-0.5">${escapeHTML(state.grade)} 年 ${escapeHTML(state.classNum)} 班</div>
+                  </td>
+                  <td class="text-center">
+                    <div class="flex justify-around text-[11px] text-gray-700 leading-tight">
+                      <span>座號</span><span>學號</span>
+                    </div>
+                    <div class="flex justify-around font-bold text-[13px] mt-0.5">
+                      <span>${escapeHTML(state.seatNum)}</span>
+                      <span class="font-mono">${escapeHTML(state.studentId) || '　　　'}</span>
+                    </div>
+                  </td>
+                  <td class="text-center">
+                    <div class="text-[11px] text-gray-700 leading-tight">姓名</div>
+                    <div class="font-bold text-[14.5px] tracking-widest mt-0.5">${escapeHTML(state.studentName) || '　　　'}</div>
+                  </td>
+                </tr>
+
+                <!-- 第 2 列：請假事由 -->
+                <tr>
+                  <td class="text-center font-semibold">請假事由</td>
+                  <td colspan="3" class="px-2.5 text-[13px]">
+                    <span class="mr-3">${rPersonal} 事假</span>
+                    <span class="mr-3">${rSick} 病假</span>
+                    <span class="mr-3">${rFuneral} 喪假</span>
+                    <span>${rOther} 其他：${otherText || '　　　　'}</span>
+                  </td>
+                </tr>
+
+                <!-- 第 3 列：請假起迄日期與檢附證明／家長簽名 -->
+                <tr>
+                  <td class="text-center font-semibold">請假起迄<br/>日　　期</td>
+                  <td colspan="2" class="px-2 text-[12.5px] leading-snug">
+                    <div>自 <strong>${sROC.y}</strong> 年 <strong>${sROC.m}</strong> 月 <strong>${sROC.d}</strong> 日 ${formatPeriodText(state.startPeriod)}起</div>
+                    <div class="mt-1">至 <strong>${eROC.y}</strong> 年 <strong>${eROC.m}</strong> 月 <strong>${eROC.d}</strong> 日 ${formatPeriodText(state.endPeriod)}止</div>
+                  </td>
+                  <td class="px-2 py-1 align-top text-[11.5px]">
+                    <div class="border-b border-dotted border-gray-500 pb-0.5 mb-1">
+                      檢附證明：<span class="font-semibold">${escapeHTML(state.proofDoc)}</span>
+                    </div>
+                    <div class="pt-0.5">家長簽名：</div>
+                  </td>
+                </tr>
+
+                <!-- 第 4 列：請假節數 -->
+                <tr>
+                  <td class="text-center font-semibold">請假節數</td>
+                  <td colspan="3" class="px-2.5 text-[12.5px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span>升旗：<strong>${escapeHTML(state.flagCount)}</strong></span>
+                      <span>上課節數：<strong>${escapeHTML(state.classPeriods)}</strong></span>
+                      <span>午休：<strong>${escapeHTML(state.noonCount)}</strong></span>
+                      <span>共計 <strong>${escapeHTML(state.totalDays)}</strong> 天 <strong>${escapeHTML(state.totalPeriods)}</strong> 節</span>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- 第 5 列：核准簽章欄 -->
+                <tr style="height: 44px;">
+                  <td class="text-center font-semibold align-top pt-1 text-[11.5px]">登錄者</td>
+                  <td class="text-center align-top pt-1 text-[11px] ${approveTeacher}">導師 (1日以內)</td>
+                  <td class="text-center align-top pt-1 text-[11px] ${approveChief}">生活輔導組長 (2日含以上)</td>
+                  <td class="text-center align-top pt-1 text-[11px] ${approveDirector}">學務主任 (3日以上)</td>
+                </tr>
+
+                <!-- 第 6 列：填寫日期 -->
+                <tr>
+                  <td colspan="4" class="text-right px-4 py-0.5 text-[12px] tracking-wider">
+                    中華民國 <strong>${fROC.y}</strong> 年 <strong>${fROC.m}</strong> 月 <strong>${fROC.d}</strong> 日填寫
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 第三聯右側留存說明欄 -->
+          ${slip.rightLabel ? `<div class="vertical-label vertical-label-right text-[10px]">${slip.rightLabel}</div>` : ''}
+        </div>
+        ${index < slips.length - 1 ? '<div class="cut-line"></div>' : ''}
+      `).join('');
     }
 
-    // 切換第 2 頁請假規則顯示
-    function toggleRulesPage() {
-      const checked = document.getElementById('includeRulesToggle').checked;
-      const rulesSheet = document.getElementById('rulesSheet');
-      if (checked) {
-        rulesSheet.classList.remove('hidden');
-      } else {
-        rulesSheet.classList.add('hidden');
-      }
+    // ==================== 啟動入口 ====================
+
+    function init() {
+      const todayStr = getTodayISO(0);
+      state.startDate = todayStr;
+      state.endDate = todayStr;
+      state.fillDate = todayStr;
+
+      loadSchoolSettings();
+      applySchoolNameUI();
+
+      populateClassAndSeatOptions();
+      loadFormStateFromStorage();
+      loadRosterFromStorage();
+
+      if (!state.startDate) state.startDate = todayStr;
+      if (!state.endDate) state.endDate = todayStr;
+      if (!state.fillDate) state.fillDate = todayStr;
+
+      syncInputsFromState();
+      renderRosterUI();
+      renderThreePartForms();
+      updateRuleReminder();
+
+      // 初始狀態寫入歷史堆疊第 0 步
+      historyStack = [JSON.stringify(state)];
+      redoStack = [];
+      updateUndoRedoButtons();
     }
 
-    // 預覽區縮放控制
-    function setPreviewZoom(scale) {
-      const wrapper = document.getElementById('a4Wrapper');
-      wrapper.style.transform = `scale(${scale})`;
-    }
-
-    // 行動裝置自動適應 A4 寬度
-    function autoFitMobilePreview() {
-      if (window.innerWidth < 840) {
-        const availableWidth = window.innerWidth - 32;
-        const a4PxWidth = 794; // 210mm in 96dpi
-        const ratio = Math.min(1, Math.max(0.42, availableWidth / a4PxWidth));
-        setPreviewZoom(Number(ratio.toFixed(2)));
-      }
-    }
-
-    // 行動裝置切換填寫/預覽面板
-    function setupMobileToggle() {
-      const btn = document.getElementById('mobileToggleBtn');
-      const txt = document.getElementById('mobileToggleText');
-      const control = document.getElementById('controlPanel');
-      const preview = document.getElementById('previewPanel');
-      let showingPreview = false;
-
-      btn.addEventListener('click', () => {
-        showingPreview = !showingPreview;
-        if (showingPreview) {
-          control.classList.add('hidden');
-          preview.classList.remove('hidden');
-          txt.textContent = '返回填寫';
-          autoFitMobilePreview();
-        } else {
-          control.classList.remove('hidden');
-          txt.textContent = '預覽請假單';
-        }
-      });
-    }
-
-    window.addEventListener('resize', autoFitMobilePreview);
     window.addEventListener('DOMContentLoaded', init);
   </script>
 </body>
