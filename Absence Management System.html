@@ -2215,9 +2215,6 @@
 
     function init() {
       const todayStr = getTodayISO(0);
-      state.startDate = todayStr;
-      state.endDate = todayStr;
-      state.fillDate = todayStr;
 
       loadSchoolSettings();
       applySchoolNameUI();
@@ -2231,9 +2228,12 @@
         state.division = schoolSettings.enabledDivisions[0] || 'high';
       }
 
-      if (!state.startDate) state.startDate = todayStr;
-      if (!state.endDate) state.endDate = todayStr;
-      if (!state.fillDate) state.fillDate = todayStr;
+      // 每次重新載入時，強制將請假起迄日期與填寫日期更新為電腦今日日期
+      state.startDate = todayStr;
+      state.endDate = todayStr;
+      state.fillDate = todayStr;
+      autoCalculateDuration();
+      saveFormStateToStorage();
 
       syncInputsFromState();
       renderRosterUI();
